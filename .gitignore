@@ -1,0 +1,66 @@
+# Dependencies
+node_modules/
+.npm/
+
+# Build output
+/out/
+/out-dev/
+/dist/
+/release/
+/resources/bin/
+*.asar
+*.blockmap
+*.exe
+*.msi
+
+# Publish only the root README among Markdown files
+*.[mM][dD]
+*.markdown
+!/README.md
+
+# Credentials and signing material
+.env
+.env.*
+.envrc
+.npmrc
+.netrc
+.git-credentials
+.ssh/
+.aws/
+.secrets/
+secrets/
+secrets.*
+credentials.*
+*.pem
+*.key
+*.pfx
+*.p12
+*.pvk
+*.snk
+*.jks
+*.keystore
+
+# Test output, caches, and local app data
+/coverage/
+/test-results/
+/playwright-report/
+/.playwright/
+/playwright/.auth/
+/.cache/
+.vite/
+/user-data/
+*.tsbuildinfo
+*.log
+npm-debug.log*
+
+# Editor / OS noise
+.vscode/
+.idea/
+.vs/
+.history/
+.opencode/
+.claude/
+.codex/
+.DS_Store
+Thumbs.db
+Desktop.ini

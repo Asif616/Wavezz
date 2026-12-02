@@ -1,0 +1,39 @@
+appId: app.wavezz.desktop
+productName: Wavezz
+copyright: Copyright (c) 2026 Wavezz
+directories:
+  buildResources: build
+  output: release
+files:
+  - out/**
+  - package.json
+  - LICENSE
+extraResources:
+  - from: resources/bin
+    to: bin
+    filter:
+      - yt-dlp.exe
+  - from: build/icon.png
+    to: icon.png
+asar: true
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+  icon: build/icon.ico
+  artifactName: ${productName}-${version}-${arch}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Wavezz
+  uninstallDisplayName: Wavezz
+  artifactName: ${productName}-Setup-${version}.${ext}
+portable:
+  artifactName: ${productName}-Portable-${version}.${ext}
