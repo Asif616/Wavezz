@@ -1,6 +1,13 @@
 import { app, BrowserWindow, Menu, screen, session } from 'electron'
 import { join } from 'node:path'
 import { registerIpc } from './ipc'
+import {
+  destroyMiniWidget,
+  hideMiniWidget,
+  initMiniWidget,
+  resetMiniDismissed,
+  showMiniWidget
+} from './miniWidget'
 import { audioProxy } from './services/audioProxy'
 import { prepareEngine } from './services/engine'
 import {
@@ -28,6 +35,7 @@ if (!gotLock) {
     if (mainWindow.isMinimized()) mainWindow.restore()
     mainWindow.show()
     mainWindow.focus()
+    hideMiniWidget()
   })
 }
 
@@ -130,6 +138,13 @@ function createWindow(): void {
 
   trackWindowBounds(mainWindow)
 
+  mainWindow.on('minimize', () => {
+    resetMiniDismissed()
+    showMiniWidget()
+  })
+  mainWindow.on('restore', () => hideMiniWidget())
+  mainWindow.on('show', () => hideMiniWidget())
+
   mainWindow.once('ready-to-show', () => {
     if (!mainWindow) return
     if (saved?.maximized) mainWindow.maximize()
@@ -138,6 +153,7 @@ function createWindow(): void {
   })
 
   mainWindow.on('closed', () => {
+    destroyMiniWidget()
     mainWindow = null
   })
 
@@ -156,6 +172,14 @@ app.whenReady().then(async () => {
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false))
 
   await audioProxy.start().catch((err) => console.error('[main] audio proxy failed to start', err))
+  initMiniWidget({
+    getMainWindow: () => mainWindow,
+    preloadPath: join(__dirname, '../preload/index.js'),
+    iconPath: app.isPackaged ? join(process.resourcesPath, 'icon.png') : join(app.getAppPath(), 'build/icon.png'),
+    isDev,
+    rendererUrl: process.env['ELECTRON_RENDERER_URL'],
+    appPath: app.getAppPath()
+  })
   registerIpc(() => mainWindow)
 
   createWindow()
@@ -170,5 +194,6 @@ app.on('window-all-closed', () => {
 })
 
 app.on('before-quit', () => {
+  destroyMiniWidget()
   void audioProxy.stop()
 })

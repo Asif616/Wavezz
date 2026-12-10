@@ -17,6 +17,14 @@ export default defineConfig({
         '@shared': resolve('src/shared')
       }
     },
+    build: {
+      rollupOptions: {
+        input: {
+          main: resolve('src/renderer/index.html'),
+          widget: resolve('src/renderer/widget.html')
+        }
+      }
+    },
     plugins: [react(), tailwindcss()]
   }
 })

@@ -25,6 +25,7 @@ interface UiState {
   queueOpen: boolean
   settingsOpen: boolean
   sidebarCollapsed: boolean
+  miniWidgetEnabled: boolean
   recentSearches: string[]
   toasts: Toast[]
 
@@ -38,6 +39,7 @@ interface UiState {
   toggleQueue(): void
   closeQueue(): void
   setSettingsOpen(value: boolean): void
+  setMiniWidgetEnabled(value: boolean): void
   toggleSidebar(): void
   addRecentSearch(query: string): void
   removeRecentSearch(query: string): void
@@ -54,12 +56,14 @@ export const useUiStore = create<UiState>((set, get) => ({
   queueOpen: false,
   settingsOpen: false,
   sidebarCollapsed: false,
+  miniWidgetEnabled: false,
   recentSearches: [],
   toasts: [],
 
   init: (settings) =>
     set({
       sidebarCollapsed: settings.sidebarCollapsed,
+      miniWidgetEnabled: settings.miniWidgetEnabled ?? false,
       recentSearches: settings.recentSearches
     }),
 
@@ -95,6 +99,8 @@ export const useUiStore = create<UiState>((set, get) => ({
   toggleQueue: () => set((state) => ({ queueOpen: !state.queueOpen })),
   closeQueue: () => set({ queueOpen: false }),
   setSettingsOpen: (value) => set({ settingsOpen: value }),
+
+  setMiniWidgetEnabled: (value) => set({ miniWidgetEnabled: value }),
 
   toggleSidebar: () => {
     const sidebarCollapsed = !get().sidebarCollapsed

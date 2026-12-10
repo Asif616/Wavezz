@@ -129,8 +129,44 @@ export interface AppSettings {
   shuffle: boolean
   keepPlaying: boolean
   sidebarCollapsed: boolean
+  miniWidgetEnabled: boolean
   recentSearches: string[]
   dismissedUpdateVersion?: string
+}
+
+export interface MiniPlayerSnapshot {
+  current: Track | null
+  isPlaying: boolean
+  isLoading: boolean
+  progress: number
+  duration: number
+  volume: number
+  muted: boolean
+  shuffle: boolean
+  repeat: RepeatMode
+  liked: boolean
+  error: string | null
+  /** Only meaningful for the widget-bound copy; main process overwrites it. */
+  expanded: boolean
+}
+
+export type MiniCommand =
+  | { type: 'toggle' }
+  | { type: 'next' }
+  | { type: 'prev' }
+  | { type: 'seek'; value: number }
+  | { type: 'setVolume'; value: number }
+  | { type: 'toggleMute' }
+  | { type: 'toggleShuffle' }
+  | { type: 'cycleRepeat' }
+  | { type: 'toggleLike' }
+
+export interface MiniWidgetBounds {
+  x?: number
+  y?: number
+  width: number
+  height: number
+  expanded: boolean
 }
 
 export interface WindowState {
@@ -195,4 +231,29 @@ export interface WavezzApi {
   }
 
   onWindowState(callback: (state: WindowState) => void): () => void
+
+  mini: {
+    /** Widget side: latest cached snapshot (null until main renderer reports). */
+    getState(): Promise<MiniPlayerSnapshot | null>
+    /** Widget side: tell main process we mounted and want the cached snapshot. */
+    ready(): void
+    /** Widget side: subscribe to snapshots pushed via the main process. */
+    onState(callback: (state: MiniPlayerSnapshot) => void): () => void
+    /** Widget side: send a playback command, relayed to the main renderer. */
+    sendCommand(command: MiniCommand): void
+    /** Widget side: expand/collapse the widget window. */
+    setExpanded(expanded: boolean): void
+    /** Widget side: restore/show/focus the full app and hide the widget. */
+    openFullApp(): void
+    /** Widget side: hide the widget until the main window is minimized again. */
+    hideWidget(): void
+    /** Widget side (collapsed disc manual drag): pointer position in screen coords. */
+    dragStart(screenX: number, screenY: number): void
+    dragMove(screenX: number, screenY: number): void
+    dragEnd(): void
+    /** Main renderer side: push a playback snapshot for the widget. */
+    pushState(state: MiniPlayerSnapshot): void
+    /** Main renderer side: receive commands relayed from the widget. */
+    onCommand(callback: (command: MiniCommand) => void): () => void
+  }
 }

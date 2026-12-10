@@ -9,6 +9,7 @@ import { Titlebar } from './components/Titlebar'
 import { Sidebar } from './components/Sidebar'
 import { PlayerBar } from './components/PlayerBar'
 import { AudioEngine } from './components/AudioEngine'
+import { MiniPlayerBridge } from './components/MiniPlayerBridge'
 import { NowPlaying } from './components/NowPlaying'
 import { SettingsModal } from './components/SettingsModal'
 import { Toasts } from './components/Toasts'
@@ -121,6 +122,7 @@ function Shell() {
       <SettingsModal />
       <PlaylistDialog />
       <AudioEngine />
+      <MiniPlayerBridge />
       <KeyboardShortcuts />
     </div>
   )

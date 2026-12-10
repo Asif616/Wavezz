@@ -56,6 +56,31 @@ const api: WavezzApi = {
     const listener = (_event: Electron.IpcRendererEvent, state: WindowState): void => callback(state)
     ipcRenderer.on('window:state', listener)
     return () => ipcRenderer.removeListener('window:state', listener)
+  },
+
+  mini: {
+    getState: () => ipcRenderer.invoke('mini:get-state'),
+    ready: () => ipcRenderer.send('mini:ready'),
+    onState: (callback) => {
+      const listener = (_event: Electron.IpcRendererEvent, state: import('../shared/types').MiniPlayerSnapshot): void =>
+        callback(state)
+      ipcRenderer.on('mini:state', listener)
+      return () => ipcRenderer.removeListener('mini:state', listener)
+    },
+    sendCommand: (command) => ipcRenderer.send('mini:command', command),
+    setExpanded: (expanded) => ipcRenderer.send('mini:set-expanded', expanded),
+    openFullApp: () => ipcRenderer.send('mini:open-full-app'),
+    hideWidget: () => ipcRenderer.send('mini:hide'),
+    dragStart: (screenX, screenY) => ipcRenderer.send('mini:drag-start', screenX, screenY),
+    dragMove: (screenX, screenY) => ipcRenderer.send('mini:drag-move', screenX, screenY),
+    dragEnd: () => ipcRenderer.send('mini:drag-end'),
+    pushState: (state) => ipcRenderer.send('mini:push-state', state),
+    onCommand: (callback) => {
+      const listener = (_event: Electron.IpcRendererEvent, command: import('../shared/types').MiniCommand): void =>
+        callback(command)
+      ipcRenderer.on('mini:command', listener)
+      return () => ipcRenderer.removeListener('mini:command', listener)
+    }
   }
 }
 

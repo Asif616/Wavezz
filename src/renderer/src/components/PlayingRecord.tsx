@@ -1,9 +1,20 @@
+import type { CSSProperties } from 'react'
 import { Artwork } from './Artwork'
 
-export function PlayingRecord({ thumbnail, spinning }: { thumbnail?: string; spinning: boolean }) {
+export function PlayingRecord({
+  thumbnail,
+  spinning,
+  style,
+  glow = true
+}: {
+  thumbnail?: string
+  spinning: boolean
+  style?: CSSProperties
+  glow?: boolean
+}) {
   return (
-    <div aria-hidden="true" className="wz-record relative isolate aspect-square shrink-0">
-      <div className="absolute inset-2 -z-10 rounded-full bg-primary/20 blur-2xl" />
+    <div aria-hidden="true" style={style} className="wz-record relative isolate aspect-square shrink-0">
+      {glow && <div className="absolute inset-2 -z-10 rounded-full bg-primary/20 blur-2xl" />}
       <div className="wz-record-rotor absolute inset-0 grid place-items-center rounded-full border border-primary/20 shadow-[0_24px_56px_-16px_#000]" data-spinning={spinning}>
         <Artwork src={thumbnail} className="h-[78%] w-[78%] ring-1 ring-primary/25" rounded="rounded-full" iconSize={42} />
         <div className="pointer-events-none absolute inset-0 rounded-full bg-linear-to-br from-white/12 via-transparent to-black/25" />

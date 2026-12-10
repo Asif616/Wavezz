@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Copy, Minus, Square, X } from 'lucide-react'
 import { BrandLogo } from './BrandLogo'
+import { useUiStore } from '../store/uiStore'
 
 export function Titlebar() {
   const [maximized, setMaximized] = useState(false)
+  const miniWidgetEnabled = useUiStore((s) => s.miniWidgetEnabled)
 
   useEffect(() => {
     window.wavezz.win.isMaximized().then(setMaximized).catch(() => {})
@@ -27,6 +29,7 @@ export function Titlebar() {
           onClick={() => window.wavezz.win.minimize()}
           className="grid w-[46px] place-items-center text-white/45 transition hover:bg-white/[0.06] hover:text-white"
           aria-label="Minimize"
+          title={miniWidgetEnabled ? 'Minimize to mini widget' : undefined}
         >
           <Minus size={15} />
         </button>

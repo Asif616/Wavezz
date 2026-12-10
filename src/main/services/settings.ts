@@ -1,7 +1,7 @@
 import { app } from 'electron'
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import type { AppSettings, RepeatMode } from '../../shared/types'
+import type { AppSettings, MiniWidgetBounds, RepeatMode } from '../../shared/types'
 import { isReleaseVersion } from './updates'
 
 export interface WindowBounds {
@@ -14,6 +14,7 @@ export interface WindowBounds {
 
 interface SettingsFile extends AppSettings {
   windowBounds?: WindowBounds
+  miniWidgetBounds?: MiniWidgetBounds
 }
 
 const DEFAULTS: AppSettings = {
@@ -23,6 +24,7 @@ const DEFAULTS: AppSettings = {
   shuffle: false,
   keepPlaying: false,
   sidebarCollapsed: false,
+  miniWidgetEnabled: false,
   recentSearches: []
 }
 
@@ -39,6 +41,7 @@ function sanitize(input: Partial<AppSettings>): Partial<AppSettings> {
   if (typeof input.shuffle === 'boolean') out.shuffle = input.shuffle
   if (typeof input.keepPlaying === 'boolean') out.keepPlaying = input.keepPlaying
   if (typeof input.sidebarCollapsed === 'boolean') out.sidebarCollapsed = input.sidebarCollapsed
+  if (typeof input.miniWidgetEnabled === 'boolean') out.miniWidgetEnabled = input.miniWidgetEnabled
   if (isReleaseVersion(input.dismissedUpdateVersion)) out.dismissedUpdateVersion = input.dismissedUpdateVersion
   if (Array.isArray(input.recentSearches)) {
     out.recentSearches = input.recentSearches
@@ -63,7 +66,12 @@ export function initSettings(): void {
   if (existsSync(filePath)) {
     try {
       const raw = JSON.parse(readFileSync(filePath, 'utf8')) as Partial<SettingsFile>
-      data = { ...DEFAULTS, ...sanitize(raw), windowBounds: raw.windowBounds }
+      data = {
+        ...DEFAULTS,
+        ...sanitize(raw),
+        windowBounds: raw.windowBounds,
+        miniWidgetBounds: raw.miniWidgetBounds
+      }
     } catch (err) {
       console.error('[settings] could not read settings, using defaults', err)
       data = { ...DEFAULTS }
@@ -79,6 +87,7 @@ export function getSettings(): AppSettings {
     shuffle: data.shuffle,
     keepPlaying: data.keepPlaying,
     sidebarCollapsed: data.sidebarCollapsed,
+    miniWidgetEnabled: data.miniWidgetEnabled ?? false,
     recentSearches: [...data.recentSearches],
     dismissedUpdateVersion: data.dismissedUpdateVersion
   }
@@ -96,5 +105,21 @@ export function getWindowBounds(): WindowBounds | undefined {
 
 export function setWindowBounds(bounds: WindowBounds): void {
   data.windowBounds = bounds
+  persist()
+}
+
+export function getMiniWidgetBounds(): MiniWidgetBounds | undefined {
+  return data.miniWidgetBounds
+}
+
+export function setMiniWidgetBounds(bounds: MiniWidgetBounds): void {
+  const sane: MiniWidgetBounds = {
+    width: Number.isFinite(bounds.width) ? bounds.width : 96,
+    height: Number.isFinite(bounds.height) ? bounds.height : 96,
+    expanded: bounds.expanded === true,
+    ...(Number.isFinite(bounds.x) ? { x: bounds.x } : {}),
+    ...(Number.isFinite(bounds.y) ? { y: bounds.y } : {})
+  }
+  data.miniWidgetBounds = sane
   persist()
 }

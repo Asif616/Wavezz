@@ -31,6 +31,58 @@ body {
   user-select: none;
 }
 
+html.wz-widget-body,
+body.wz-widget-body {
+  background: transparent;
+}
+
+html.wz-widget-body #root {
+  background: transparent;
+}
+
+/* The record's large blurred drop shadow spills past the disc and is hard-
+   clipped at the transparent window's square edges, showing as a translucent
+   square wash. Widget discs must not paint it. */
+.wz-widget-root .wz-record-rotor {
+  box-shadow: none;
+}
+
+/* The collapsed badge sits at the window corner; its shadow would clip. */
+.wz-widget-root [data-testid='mini-toggle'] {
+  box-shadow: none;
+}
+
+@keyframes wz-mini-card-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.wz-mini-card {
+  animation: wz-mini-card-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transform-origin: 74px 75px;
+}
+
+@keyframes wz-mini-disc-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.wz-mini-disc {
+  animation: wz-mini-disc-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
 .drag-region {
   -webkit-app-region: drag;
 }
@@ -272,6 +324,8 @@ body {
   .animate-in,
   .animate-fade,
   .wz-queue-enter,
+  .wz-mini-card,
+  .wz-mini-disc,
   .eq-bar,
   .wz-record-rotor,
   .skeleton {

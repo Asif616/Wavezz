@@ -1,6 +1,19 @@
 import { app, BrowserWindow, ipcMain, shell } from 'electron'
 import { join } from 'node:path'
-import type { AppSettings, StreamHandle } from '../shared/types'
+import type { AppSettings, MiniCommand, MiniPlayerSnapshot, StreamHandle } from '../shared/types'
+import {
+  beginMiniDrag,
+  cacheMiniSnapshot,
+  dragMiniTo,
+  endMiniDrag,
+  getMiniSnapshot,
+  getMiniWindow,
+  handleMiniSettingsChanged,
+  dismissMiniWidget,
+  openFullAppFromMini,
+  sendMiniSnapshotTo,
+  setMiniExpanded
+} from './miniWidget'
 import { getAlbum, getArtist, getHome, getLyrics, getRelatedTracks, searchMusic } from './services/provider/youtubeMusic'
 import { resolveStream, invalidateStream } from './services/streamResolver'
 import { audioProxy } from './services/audioProxy'
@@ -91,7 +104,78 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
   })
 
   handle('settings:get', () => getSettings())
-  handle('settings:set', (patch: Partial<AppSettings>) => updateSettings(patch ?? {}))
+  handle('settings:set', (patch: Partial<AppSettings>) => {
+    const next = updateSettings(patch ?? {})
+    if (patch && 'miniWidgetEnabled' in patch) handleMiniSettingsChanged()
+    return next
+  })
+
+  // --- Mini widget relay ---------------------------------------------------
+  // Main renderer pushes snapshots; widget renderer sends commands. Each
+  // channel only accepts events from its intended window.
+  handle('mini:get-state', () => getMiniSnapshot())
+
+  ipcMain.on('mini:push-state', (event, raw: unknown) => {
+    const main = getWindow()
+    if (!main || event.sender !== main.webContents) return
+    const snap = sanitizeSnapshot(raw)
+    if (snap) cacheMiniSnapshot(snap)
+  })
+
+  ipcMain.on('mini:command', (event, raw: unknown) => {
+    const miniWin = getMiniWindow()
+    if (!miniWin || event.sender !== miniWin.webContents) return
+    const command = sanitizeMiniCommand(raw)
+    const main = getWindow()
+    if (!command || !main || main.isDestroyed()) return
+    main.webContents.send('mini:command', command)
+  })
+
+  ipcMain.on('mini:ready', (event) => {
+    const miniWin = getMiniWindow()
+    if (!miniWin || event.sender !== miniWin.webContents) return
+    sendMiniSnapshotTo(event.sender)
+  })
+
+  ipcMain.on('mini:set-expanded', (event, value: unknown) => {
+    const miniWin = getMiniWindow()
+    if (!miniWin || event.sender !== miniWin.webContents) return
+    setMiniExpanded(value === true)
+  })
+
+  ipcMain.on('mini:open-full-app', (event) => {
+    const miniWin = getMiniWindow()
+    if (!miniWin || event.sender !== miniWin.webContents) return
+    openFullAppFromMini()
+  })
+
+  ipcMain.on('mini:hide', (event) => {
+    const miniWin = getMiniWindow()
+    if (!miniWin || event.sender !== miniWin.webContents) return
+    dismissMiniWidget()
+  })
+
+  ipcMain.on('mini:drag-start', (event, screenX: unknown, screenY: unknown) => {
+    const miniWin = getMiniWindow()
+    if (!miniWin || event.sender !== miniWin.webContents) return
+    if (typeof screenX === 'number' && Number.isFinite(screenX) && typeof screenY === 'number' && Number.isFinite(screenY)) {
+      beginMiniDrag(screenX, screenY)
+    }
+  })
+
+  ipcMain.on('mini:drag-move', (event, screenX: unknown, screenY: unknown) => {
+    const miniWin = getMiniWindow()
+    if (!miniWin || event.sender !== miniWin.webContents) return
+    if (typeof screenX === 'number' && Number.isFinite(screenX) && typeof screenY === 'number' && Number.isFinite(screenY)) {
+      dragMiniTo(screenX, screenY)
+    }
+  })
+
+  ipcMain.on('mini:drag-end', (event) => {
+    const miniWin = getMiniWindow()
+    if (!miniWin || event.sender !== miniWin.webContents) return
+    endMiniDrag()
+  })
 
   handle('engine:info', () => getEngineInfo())
   handle('engine:update', () => updateEngine())
@@ -119,6 +203,56 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
     const win = getWindow()
     return Boolean(win?.isMaximized())
   })
+}
+
+function sanitizeSnapshot(raw: unknown): MiniPlayerSnapshot | null {
+  if (!raw || typeof raw !== 'object') return null
+  const s = raw as Record<string, unknown>
+  const current =
+    s.current && typeof s.current === 'object' && typeof (s.current as { id?: unknown }).id === 'string'
+      ? (s.current as MiniPlayerSnapshot['current'])
+      : null
+  const num = (v: unknown, fallback = 0): number =>
+    typeof v === 'number' && Number.isFinite(v) ? v : fallback
+  return {
+    current,
+    isPlaying: s.isPlaying === true,
+    isLoading: s.isLoading === true,
+    progress: Math.max(0, num(s.progress)),
+    duration: Math.max(0, num(s.duration)),
+    volume: Math.min(1, Math.max(0, num(s.volume, 0.8))),
+    muted: s.muted === true,
+    shuffle: s.shuffle === true,
+    repeat: s.repeat === 'all' || s.repeat === 'one' ? s.repeat : 'off',
+    liked: s.liked === true,
+    error: typeof s.error === 'string' ? s.error : null,
+    expanded: false
+  }
+}
+
+function sanitizeMiniCommand(raw: unknown): MiniCommand | null {
+  if (!raw || typeof raw !== 'object') return null
+  const cmd = raw as { type?: unknown; value?: unknown }
+  switch (cmd.type) {
+    case 'toggle':
+    case 'next':
+    case 'prev':
+    case 'toggleMute':
+    case 'toggleShuffle':
+    case 'cycleRepeat':
+    case 'toggleLike':
+      return { type: cmd.type }
+    case 'seek':
+      return typeof cmd.value === 'number' && Number.isFinite(cmd.value)
+        ? { type: 'seek', value: Math.max(0, cmd.value) }
+        : null
+    case 'setVolume':
+      return typeof cmd.value === 'number' && Number.isFinite(cmd.value)
+        ? { type: 'setVolume', value: Math.min(1, Math.max(0, cmd.value)) }
+        : null
+    default:
+      return null
+  }
 }
 
 function playlistId(value: unknown): string {

@@ -1,9 +1,21 @@
 import { useEffect, useState } from 'react'
-import { ArrowUpRight, History, Info, Keyboard, Trash2, X } from 'lucide-react'
+import {
+  ArrowUpRight,
+  ChevronDown,
+  Disc3,
+  History,
+  Info,
+  Keyboard,
+  Trash2,
+  X,
+  type LucideIcon
+} from 'lucide-react'
 import type { AppInfo, UpdateInfo } from '@shared/types'
 import { useUiStore } from '../store/uiStore'
 import { usePlayerStore } from '../store/playerStore'
+import { cn } from '../lib/format'
 import { viewRelease } from './UpdateNotice'
+import { Toggle } from './Toggle'
 
 const SHORTCUTS: Array<[string, string]> = [
   ['Space', 'Play / pause'],
@@ -17,17 +29,39 @@ const SHORTCUTS: Array<[string, string]> = [
   ['Q', 'Open queue']
 ]
 
+type SettingsSectionId = 'widget' | 'history' | 'shortcuts' | 'about'
+
+const SECTIONS: Array<{ id: SettingsSectionId; label: string; icon: LucideIcon }> = [
+  { id: 'widget', label: 'Mini Player Widget', icon: Disc3 },
+  { id: 'history', label: 'Listening History', icon: History },
+  { id: 'shortcuts', label: 'Keyboard Shortcuts', icon: Keyboard },
+  { id: 'about', label: 'About', icon: Info }
+]
+
+function SectionTitle({ icon: Icon, children }: { icon: LucideIcon; children: string }) {
+  return (
+    <div className="mb-2.5 flex items-center gap-2">
+      <Icon size={14} className="text-primary/80" />
+      <h3 className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-white/45">{children}</h3>
+    </div>
+  )
+}
+
 export function SettingsModal() {
   const open = useUiStore((s) => s.settingsOpen)
   const setOpen = useUiStore((s) => s.setSettingsOpen)
   const toast = useUiStore((s) => s.toast)
+  const setMiniWidgetEnabled = useUiStore((s) => s.setMiniWidgetEnabled)
   const recentCount = usePlayerStore((s) => s.recent.length)
   const clearRecent = usePlayerStore((s) => s.clearRecent)
 
+  const [section, setSection] = useState<SettingsSectionId>('widget')
   const [info, setInfo] = useState<AppInfo | null>(null)
   const [checking, setChecking] = useState(false)
   const [update, setUpdate] = useState<UpdateInfo | null>(null)
   const [updateStatus, setUpdateStatus] = useState('')
+  const [miniEnabled, setMiniEnabled] = useState(false)
+  const [miniSaving, setMiniSaving] = useState(false)
 
   async function checkForUpdate(): Promise<void> {
     setChecking(true)
@@ -44,15 +78,40 @@ export function SettingsModal() {
     }
   }
 
+  async function toggleMiniWidget(value: boolean): Promise<void> {
+    const previous = miniEnabled
+    setMiniEnabled(value)
+    setMiniWidgetEnabled(value)
+    setMiniSaving(true)
+    try {
+      await window.wavezz.settings.set({ miniWidgetEnabled: value })
+    } catch {
+      setMiniEnabled(previous)
+      setMiniWidgetEnabled(previous)
+      toast('Could not save the mini widget setting.', 'error')
+    } finally {
+      setMiniSaving(false)
+    }
+  }
+
   useEffect(() => {
     if (!open) return
+    setSection('widget')
     let cancelled = false
     window.wavezz.app.info()
       .then((appInfo) => { if (!cancelled) setInfo(appInfo) })
       .catch(() => {})
+    window.wavezz.settings.get()
+      .then((settings) => {
+        if (cancelled) return
+        setMiniEnabled(settings.miniWidgetEnabled ?? false)
+        setMiniWidgetEnabled(settings.miniWidgetEnabled ?? false)
+      })
+      .catch(() => {})
     return () => {
       cancelled = true
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
   if (!open) return null
@@ -64,7 +123,7 @@ export function SettingsModal() {
         aria-modal="true"
         aria-label="Settings"
         onClick={(event) => event.stopPropagation()}
-        className="flex max-h-[86vh] w-full max-w-[560px] flex-col overflow-hidden rounded-2xl border border-white/[0.09] bg-[#121017] shadow-2xl shadow-black/70 animate-in"
+        className="flex h-[min(680px,90vh)] w-[min(980px,95vw)] flex-col overflow-hidden rounded-2xl border border-white/[0.09] bg-[#121017] shadow-2xl shadow-black/70 animate-in"
       >
         <header className="flex shrink-0 items-center justify-between border-b border-white/[0.06] px-5 py-4">
           <div>
@@ -76,63 +135,126 @@ export function SettingsModal() {
           </button>
         </header>
 
-        <div className="app-scroll min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5">
-          <section>
-            <div className="mb-2.5 flex items-center gap-2">
-              <History size={14} className="text-primary/80" />
-              <h3 className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-white/45">Listening history</h3>
-            </div>
-            <div className="panel flex flex-wrap items-center justify-between gap-3 p-4">
-              <p className="text-[11px] text-white/55">Clears this device’s history without changing your queue or playlists.</p>
-              <button className="btn-ghost px-3 py-2 text-[11px]" disabled={!recentCount} onClick={() => {
-                try {
-                  clearRecent()
-                  toast('Recently played cleared', 'success')
-                } catch {
-                  toast('Could not clear recently played.', 'error')
-                }
-              }}><Trash2 size={13} aria-hidden="true" /> Clear recently played</button>
-            </div>
-          </section>
-          <section>
-            <div className="mb-2.5 flex items-center gap-2">
-              <Keyboard size={14} className="text-primary/80" />
-              <h3 className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-white/35">Keyboard shortcuts</h3>
-            </div>
-            <div className="panel divide-y divide-white/[0.045] px-4 py-1">
-              {SHORTCUTS.map(([keys, action]) => (
-                <div key={keys} className="flex items-center justify-between gap-4 py-2">
-                  <span className="text-[11.5px] text-white/45">{action}</span>
-                  <kbd className="rounded-md border border-white/10 bg-white/[0.035] px-2 py-1 text-[9.5px] font-medium text-white/50">
-                    {keys}
-                  </kbd>
-                </div>
-              ))}
-            </div>
-          </section>
+        <div className="flex min-h-0 flex-1">
+          <nav aria-label="Settings sections" className="w-[214px] shrink-0 space-y-1 border-r border-white/[0.06] p-3">
+            {SECTIONS.map(({ id, label, icon: Icon }) => {
+              const active = section === id
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setSection(id)}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    'flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] font-medium transition-colors',
+                    active
+                      ? 'bg-primary/[0.13] text-primary'
+                      : 'text-white/50 hover:bg-white/[0.045] hover:text-white/85'
+                  )}
+                >
+                  <Icon size={17} strokeWidth={active ? 2.2 : 1.8} aria-hidden="true" />
+                  {label}
+                </button>
+              )
+            })}
+          </nav>
 
-          <section>
-            <div className="mb-2.5 flex items-center gap-2">
-              <Info size={14} className="text-primary/80" />
-              <h3 className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-white/35">About</h3>
-            </div>
-            <div className="panel grid grid-cols-2 gap-x-4 gap-y-2.5 p-4 text-[10.5px]">
-              <span className="text-white/28">Wavezz</span>
-              <span className="text-right text-white/55">{info?.version ?? '—'}</span>
-              <span className="text-white/28">Electron</span>
-              <span className="text-right text-white/55">{info?.electron ?? '—'}</span>
-              <span className="text-white/28">Chromium</span>
-              <span className="text-right text-white/55">{info?.chrome ?? '—'}</span>
-              <span className="text-white/28">Node</span>
-              <span className="text-right text-white/55">{info?.node ?? '—'}</span>
-            </div>
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <button type="button" className="btn-ghost px-3 py-2 text-[11px]" disabled={checking} onClick={() => void checkForUpdate()}>Check for updates</button>
-              <p role="status" className="text-[11px] text-white/65">{updateStatus}</p>
-              {update && <button type="button" className="flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
-                onClick={() => viewRelease(update.version)}>View release <ArrowUpRight size={13} aria-hidden="true" /></button>}
-            </div>
-          </section>
+          <div className="app-scroll min-h-0 min-w-0 flex-1 overflow-y-auto px-6 py-5">
+            {section === 'widget' && (
+              <section aria-label="Mini player widget">
+                <SectionTitle icon={Disc3}>Mini player widget</SectionTitle>
+                <div className="panel flex flex-wrap items-center justify-between gap-3 p-4">
+                  <div className="min-w-0 max-w-[420px]">
+                    <p className="text-[12.5px] font-medium text-white/80">Floating mini widget</p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-white/50">
+                      When on, minimizing Wavezz during playback shows a small floating player instead of only the
+                      taskbar icon. Click the disc to expand the full controls; use Open Full App to bring Wavezz back.
+                    </p>
+                  </div>
+                  <Toggle
+                    checked={miniEnabled}
+                    disabled={miniSaving}
+                    onChange={(value) => void toggleMiniWidget(value)}
+                    label="Floating mini widget"
+                  />
+                </div>
+                <div className="mt-3 grid gap-2 text-[11px] text-white/50">
+                  <p className="flex items-center gap-2">
+                    <Disc3 size={14} className="shrink-0 text-primary/80" aria-hidden="true" />
+                    Spinning disc while playing — play/pause badge in the corner.
+                  </p>
+                  <p className="flex items-center gap-2">
+                    <ChevronDown size={14} className="shrink-0 text-primary/80" aria-hidden="true" />
+                    Collapsible between the disc and the full controls card.
+                  </p>
+                  <p className="flex items-center gap-2">
+                    <ArrowUpRight size={14} className="shrink-0 text-primary/80" aria-hidden="true" />
+                    Drag it anywhere on screen, or jump back to the full app anytime.
+                  </p>
+                </div>
+                <p role="status" className="mt-3 text-[11px] text-white/35">
+                  {miniEnabled
+                    ? 'On — minimize Wavezz while a track is loaded to see the widget.'
+                    : 'Off — minimizing Wavezz behaves as normal.'}
+                </p>
+              </section>
+            )}
+
+            {section === 'history' && (
+              <section aria-label="Listening history">
+                <SectionTitle icon={History}>Listening history</SectionTitle>
+                <div className="panel flex flex-wrap items-center justify-between gap-3 p-4">
+                  <p className="text-[11px] text-white/55">Clears this device’s history without changing your queue or playlists.</p>
+                  <button className="btn-ghost px-3 py-2 text-[11px]" disabled={!recentCount} onClick={() => {
+                    try {
+                      clearRecent()
+                      toast('Recently played cleared', 'success')
+                    } catch {
+                      toast('Could not clear recently played.', 'error')
+                    }
+                  }}><Trash2 size={13} aria-hidden="true" /> Clear recently played</button>
+                </div>
+              </section>
+            )}
+
+            {section === 'shortcuts' && (
+              <section aria-label="Keyboard shortcuts">
+                <SectionTitle icon={Keyboard}>Keyboard shortcuts</SectionTitle>
+                <div className="panel divide-y divide-white/[0.045] px-4 py-1">
+                  {SHORTCUTS.map(([keys, action]) => (
+                    <div key={keys} className="flex items-center justify-between gap-4 py-2">
+                      <span className="text-[11.5px] text-white/45">{action}</span>
+                      <kbd className="rounded-md border border-white/10 bg-white/[0.035] px-2 py-1 text-[9.5px] font-medium text-white/50">
+                        {keys}
+                      </kbd>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {section === 'about' && (
+              <section aria-label="About">
+                <SectionTitle icon={Info}>About</SectionTitle>
+                <div className="panel grid grid-cols-2 gap-x-4 gap-y-2.5 p-4 text-[10.5px]">
+                  <span className="text-white/28">Wavezz</span>
+                  <span className="text-right text-white/55">{info?.version ?? '—'}</span>
+                  <span className="text-white/28">Electron</span>
+                  <span className="text-right text-white/55">{info?.electron ?? '—'}</span>
+                  <span className="text-white/28">Chromium</span>
+                  <span className="text-right text-white/55">{info?.chrome ?? '—'}</span>
+                  <span className="text-white/28">Node</span>
+                  <span className="text-right text-white/55">{info?.node ?? '—'}</span>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <button type="button" className="btn-ghost px-3 py-2 text-[11px]" disabled={checking} onClick={() => void checkForUpdate()}>Check for updates</button>
+                  <p role="status" className="text-[11px] text-white/65">{updateStatus}</p>
+                  {update && <button type="button" className="flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
+                    onClick={() => viewRelease(update.version)}>View release <ArrowUpRight size={13} aria-hidden="true" /></button>}
+                </div>
+              </section>
+            )}
+          </div>
         </div>
       </div>
     </div>
