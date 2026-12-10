@@ -78,6 +78,7 @@ try {
 
   await page.locator('aside button').filter({ hasText: 'Settings' }).click()
   await page.getByRole('dialog', { name: 'Settings' }).waitFor({ timeout: 5000 })
+  await page.getByRole('button', { name: 'Listening History' }).click()
   await page.getByRole('heading', { name: 'Listening history' }).waitFor({ timeout: 10000 })
   await page.keyboard.press('Escape')
   console.log('PASS  Packaged settings dialog')

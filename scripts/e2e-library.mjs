@@ -165,6 +165,7 @@ try {
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const settings = page.getByRole('dialog', { name: 'Settings' })
   assert.doesNotMatch(await settings.innerText(), /youtube|yt-dlp|stream engine/i)
+  await settings.getByRole('button', { name: 'Listening History' }).click()
   await page.getByRole('button', { name: 'Clear recently played' }).click()
   const toast = page.getByText('Recently played cleared', { exact: true })
   await toast.waitFor()

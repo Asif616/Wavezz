@@ -20,6 +20,7 @@
     "e2e:library": "npm run build && node scripts/e2e-library.mjs",
     "e2e:now-playing": "npm run build && node scripts/e2e-now-playing.mjs",
     "e2e:search": "npm run build && node scripts/e2e-search.mjs",
+    "e2e:mini-widget": "npm run build && node scripts/e2e-mini-widget.mjs",
     "e2e:updates": "npm run build && node scripts/e2e-updates.mjs",
     "test:keep-playing": "node --import tsx scripts/test-keep-playing.mjs",
     "test:updates": "node --import tsx --test scripts/test-updates.mjs",

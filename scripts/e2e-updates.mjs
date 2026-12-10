@@ -31,6 +31,7 @@ try {
   }
 
   async function check() {
+    await settings.getByRole('button', { name: 'About', exact: true }).click()
     await settings.getByRole('button', { name: 'Check for updates' }).click()
     await settings.getByRole('button', { name: 'Check for updates' }).waitFor()
   }

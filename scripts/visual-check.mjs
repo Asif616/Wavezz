@@ -82,6 +82,34 @@ try {
   await footer.getByRole('button', { name: 'Like song', pressed: true }).waitFor()
   await shot('search')
 
+  // Settings sub-nav (defaults to the Mini Player Widget section).
+  await page.locator('aside button').filter({ hasText: 'Settings' }).click()
+  await page.getByRole('dialog', { name: 'Settings' }).waitFor()
+  await page.getByRole('switch', { name: 'Floating mini widget' }).waitFor()
+  await shot('settings')
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog', { name: 'Settings' }).waitFor({ state: 'detached' })
+
+  // Floating mini widget, expanded from the collapsed disc.
+  await page.evaluate(async () => {
+    await window.wavezz.settings.set({ miniWidgetEnabled: true })
+  })
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].minimize())
+  let mini = null
+  for (let attempt = 0; attempt < 60 && !mini; attempt++) {
+    mini = app.windows().find((candidate) => candidate.url().includes('widget.html')) ?? null
+    if (!mini) await page.waitForTimeout(250)
+  }
+  assert(mini, 'Mini widget window did not appear after minimize.')
+  await mini.waitForSelector('[data-testid="mini-expand"]', { timeout: 15000 })
+  await mini.click('[data-testid="mini-expand"]')
+  await mini.waitForSelector('[data-testid="mini-expanded"]', { timeout: 15000 })
+  await mini.waitForTimeout(600)
+  await mini.screenshot({ path: join(output, 'mini-widget.png'), scale: 'css', animations: 'disabled' })
+  console.log('Captured mini-widget.png')
+  await mini.click('[data-testid="mini-open-full"]')
+  await page.waitForTimeout(600)
+
   const queueButton = footer.getByRole('button', { name: 'Queue', exact: true })
   const drawer = page.getByRole('complementary', { name: 'Queue' })
   await queueButton.click()

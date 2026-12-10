@@ -12,7 +12,6 @@ node_modules/
 *.blockmap
 *.exe
 *.msi
-/scripts
 
 # Publish only the root README among Markdown files
 *.[mM][dD]

@@ -26,6 +26,8 @@ Wavezz is an open-source music player for Windows. Find a track, build a playlis
 | ![Right-side queue open over the current view](docs/queue.png) | ![A local playlist with cover art and playback controls](docs/playlists.png) |
 | **Library** | **Liked Songs** |
 | ![Library with Liked Songs and local playlists](docs/library.png) | ![Liked Songs with its fixed heart cover and saved tracks](docs/liked-songs.png) |
+| **Mini Player** | **Settings** |
+| ![Floating mini player expanded from its spinning disc](docs/mini-widget.png) | ![Settings with sections in a side menu, showing the Mini Player Widget toggle](docs/settings.png) |
 
 ## Features
 
@@ -36,6 +38,7 @@ Wavezz is an open-source music player for Windows. Find a track, build a playlis
 - **Save what’s playing.** Use the heart to save a song to Liked Songs, or use the folder-plus icon in the player or queue to add it to a playlist. Find both in Library.
 - **Follow the lyrics.** Watch the active line change as the song plays, or select a line to jump to it. Plain lyrics are shown when available without timing.
 - **See what’s playing.** Cover art spins like a record during playback and stops when you pause.
+- **Mini player, always close.** Enable the floating widget in Settings, then minimize during playback: a spinning disc with play/pause attached. Click it (or press Esc to collapse) for the full controls, drag it anywhere, and jump back to the full app from the widget.
 
 ## Download
 
