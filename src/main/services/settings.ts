@@ -2,6 +2,7 @@ import { app } from 'electron'
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { AppSettings, RepeatMode } from '../../shared/types'
+import { isReleaseVersion } from './updates'
 
 export interface WindowBounds {
   x?: number
@@ -38,6 +39,7 @@ function sanitize(input: Partial<AppSettings>): Partial<AppSettings> {
   if (typeof input.shuffle === 'boolean') out.shuffle = input.shuffle
   if (typeof input.keepPlaying === 'boolean') out.keepPlaying = input.keepPlaying
   if (typeof input.sidebarCollapsed === 'boolean') out.sidebarCollapsed = input.sidebarCollapsed
+  if (isReleaseVersion(input.dismissedUpdateVersion)) out.dismissedUpdateVersion = input.dismissedUpdateVersion
   if (Array.isArray(input.recentSearches)) {
     out.recentSearches = input.recentSearches
       .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
@@ -77,7 +79,8 @@ export function getSettings(): AppSettings {
     shuffle: data.shuffle,
     keepPlaying: data.keepPlaying,
     sidebarCollapsed: data.sidebarCollapsed,
-    recentSearches: [...data.recentSearches]
+    recentSearches: [...data.recentSearches],
+    dismissedUpdateVersion: data.dismissedUpdateVersion
   }
 }
 

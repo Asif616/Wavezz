@@ -22,6 +22,7 @@ import { Spinner } from './Spinner'
 import { Slider } from './Slider'
 import { LyricsPanel } from './LyricsPanel'
 import { PlayingRecord } from './PlayingRecord'
+import { AddToPlaylistButton, LikeButton } from './SaveTrackButtons'
 
 export function NowPlaying() {
   const current = usePlayerStore((s) => s.current)
@@ -64,7 +65,7 @@ export function NowPlaying() {
   const VolumeIcon = muted || volume === 0 ? VolumeX : volume < 0.5 ? Volume1 : Volume2
 
   return (
-    <div className="wz-now-playing absolute inset-0 z-50 animate-fade">
+    <section aria-label="Now playing details" className="wz-now-playing absolute inset-0 z-50 animate-fade">
       <div className="absolute inset-0 overflow-hidden bg-[#0b0a0f]">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_20%,color-mix(in_srgb,var(--color-primary)_18%,transparent),transparent_58%)]" />
       </div>
@@ -106,7 +107,7 @@ export function NowPlaying() {
               </div>
             </div>
 
-            <div className="mt-3 flex items-center gap-2">
+            <div role="group" aria-label="Playback controls" className="mt-3 flex items-center gap-1">
               <button
                 onClick={toggleShuffle}
                 className={cn('icon-btn h-9 w-9', shuffle && 'bg-primary/12 text-primary hover:bg-primary/18 hover:text-primary')}
@@ -114,12 +115,13 @@ export function NowPlaying() {
               >
                 <Shuffle size={16} />
               </button>
+              <LikeButton track={current} size="large" />
               <button onClick={prev} className="icon-btn h-11 w-11" aria-label="Previous">
                 <SkipBack size={21} fill="currentColor" />
               </button>
               <button
                 onClick={toggle}
-                className="mx-2 grid h-14 w-14 place-items-center rounded-full bg-primary text-[#16121f] shadow-xl shadow-primary/20 transition hover:scale-[1.04] hover:brightness-110 active:scale-95"
+                className="grid h-14 w-14 place-items-center rounded-full bg-primary text-[#16121f] shadow-xl shadow-primary/20 transition hover:scale-[1.04] hover:brightness-110 active:scale-95"
                 aria-label={isPlaying ? 'Pause' : 'Play'}
               >
                 {isLoading && isPlaying ? (
@@ -133,6 +135,7 @@ export function NowPlaying() {
               <button onClick={() => next()} className="icon-btn h-11 w-11" aria-label="Next">
                 <SkipForward size={21} fill="currentColor" />
               </button>
+              <AddToPlaylistButton track={current} size="large" />
               <button
                 onClick={cycleRepeat}
                 className={cn(
@@ -176,6 +179,6 @@ export function NowPlaying() {
           )}
         </div>
       </div>
-    </div>
+    </section>
   )
 }

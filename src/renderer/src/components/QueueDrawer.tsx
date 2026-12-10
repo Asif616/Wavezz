@@ -6,6 +6,7 @@ import { Artwork } from './Artwork'
 import { Equalizer } from './Equalizer'
 import { EmptyState } from './EmptyState'
 import { TrackMenu } from './TrackMenu'
+import { AddToPlaylistButton, LikeButton } from './SaveTrackButtons'
 import { cn, formatTrackDuration } from '../lib/format'
 import { useQueueDrag } from '../lib/useQueueDrag'
 
@@ -128,6 +129,10 @@ export function QueueDrawer() {
                 <p className="mt-0.5 truncate text-[11px] text-white/55">
                   {current.artists.join(', ')}
                 </p>
+              </div>
+              <div className="flex shrink-0 items-center">
+                <LikeButton track={current} />
+                <AddToPlaylistButton track={current} size="small" />
               </div>
             </div>
           </section>

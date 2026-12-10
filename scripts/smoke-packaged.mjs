@@ -1,11 +1,12 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { _electron as electron } from 'playwright-core'
 
 const root = process.cwd()
+const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 const exe =
   process.env.WAVEZZ_APP_EXE ??
-  join(root, 'release', 'win-unpacked', 'Wavezz.exe')
+  join(root, 'release', `v${version}`, 'win-unpacked', 'Wavezz.exe')
 
 if (!existsSync(exe)) {
   console.error(`Packaged app not found at ${exe}. Run "npm run dist:dir" first.`)

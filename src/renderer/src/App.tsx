@@ -2,6 +2,7 @@ import { Component, useEffect, useState, type ReactNode } from 'react'
 import { usePlayerStore } from './store/playerStore'
 import { useUiStore } from './store/uiStore'
 import { usePlaylistStore } from './store/playlistStore'
+import { useLikesStore } from './store/likesStore'
 import { BrandLogo } from './components/BrandLogo'
 import { PlaylistDialog } from './components/PlaylistDialog'
 import { Titlebar } from './components/Titlebar'
@@ -12,13 +13,14 @@ import { NowPlaying } from './components/NowPlaying'
 import { SettingsModal } from './components/SettingsModal'
 import { Toasts } from './components/Toasts'
 import { OfflineBanner } from './components/OfflineBanner'
+import { UpdateNotice } from './components/UpdateNotice'
 import { KeyboardShortcuts } from './components/KeyboardShortcuts'
 import { HomeView } from './views/HomeView'
 import { SearchView } from './views/SearchView'
 import { QueueDrawer } from './components/QueueDrawer'
 import { AlbumView } from './views/AlbumView'
 import { ArtistView } from './views/ArtistView'
-import { PlaylistLibrary, PlaylistView } from './views/PlaylistView'
+import { LibraryView, LikedSongsView, PlaylistView } from './views/PlaylistView'
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null }
@@ -51,13 +53,15 @@ function Viewport() {
   if (view.name === 'home') return <HomeView />
   if (view.name === 'search') return <SearchView />
   if (view.name === 'album') return <AlbumView id={view.id} />
-  if (view.name === 'playlists') return <PlaylistLibrary />
+  if (view.name === 'library') return <LibraryView />
+  if (view.name === 'liked') return <LikedSongsView />
   if (view.name === 'playlist') return <PlaylistView id={view.id} />
   return <ArtistView id={view.id} />
 }
 
 function Shell() {
   const [ready, setReady] = useState(false)
+  const [dismissedUpdate, setDismissedUpdate] = useState<string>()
   const view = useUiStore((s) => s.view)
   const nowPlayingOpen = useUiStore((s) => s.nowPlayingOpen)
   const queueOpen = useUiStore((s) => s.queueOpen)
@@ -65,12 +69,14 @@ function Shell() {
   useEffect(() => {
     let cancelled = false
     void usePlaylistStore.getState().refresh()
+    void useLikesStore.getState().load()
     window.wavezz
       .settings.get()
       .then((settings) => {
         if (cancelled) return
         usePlayerStore.getState().init(settings)
         useUiStore.getState().init(settings)
+        setDismissedUpdate(settings.dismissedUpdateVersion)
       })
       .catch(() => {})
       .finally(() => {
@@ -98,6 +104,7 @@ function Shell() {
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden text-ink">
       <Titlebar />
+      <UpdateNotice dismissedVersion={dismissedUpdate} />
       <div className="relative isolate flex min-h-0 flex-1 overflow-hidden">
         <Sidebar />
         <main className="relative min-w-0 flex-1 overflow-hidden">

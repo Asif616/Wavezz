@@ -118,6 +118,10 @@ export interface AppInfo {
   platform: string
 }
 
+export interface UpdateInfo {
+  version: string
+}
+
 export interface AppSettings {
   volume: number
   muted: boolean
@@ -126,6 +130,7 @@ export interface AppSettings {
   keepPlaying: boolean
   sidebarCollapsed: boolean
   recentSearches: string[]
+  dismissedUpdateVersion?: string
 }
 
 export interface WindowState {
@@ -157,6 +162,11 @@ export interface WavezzApi {
     move(id: string, trackId: string, direction: -1 | 1): Promise<Playlist>
   }
 
+  likes: {
+    list(): Promise<Track[]>
+    set(track: Track, liked: boolean): Promise<Track[]>
+  }
+
   resolve(videoId: string): Promise<StreamHandle>
   prefetch(videoId: string): Promise<void>
   invalidate(videoId: string): Promise<void>
@@ -173,6 +183,8 @@ export interface WavezzApi {
 
   app: {
     info(): Promise<AppInfo>
+    checkForUpdate(force?: boolean): Promise<UpdateInfo | null>
+    openRelease(version: string): Promise<void>
   }
 
   win: {

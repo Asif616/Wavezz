@@ -56,7 +56,7 @@ function PlaylistDialogContent({ dialog }: { dialog: PlaylistDialogState }) {
         toast('Playlist renamed', 'success')
       } else if (dialog.mode === 'delete') {
         await api.delete(dialog.id)
-        go({ name: 'playlists' })
+        go({ name: 'library' })
         toast('Playlist deleted')
       }
     })

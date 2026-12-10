@@ -4,7 +4,8 @@ import type { AppSettings } from '@shared/types'
 export type View =
   | { name: 'home' }
   | { name: 'search'; query?: string; focusKey?: number }
-  | { name: 'playlists' }
+  | { name: 'library' }
+  | { name: 'liked' }
   | { name: 'playlist'; id: string }
   | { name: 'album'; id: string }
   | { name: 'artist'; id: string }

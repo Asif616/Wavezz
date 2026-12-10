@@ -1,6 +1,6 @@
 {
   "name": "wavezz",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Wavezz music player",
   "main": "./out/main/index.js",
   "author": "Wavezz",
@@ -20,12 +20,14 @@
     "e2e:library": "npm run build && node scripts/e2e-library.mjs",
     "e2e:now-playing": "npm run build && node scripts/e2e-now-playing.mjs",
     "e2e:search": "npm run build && node scripts/e2e-search.mjs",
+    "e2e:updates": "npm run build && node scripts/e2e-updates.mjs",
     "test:keep-playing": "node --import tsx scripts/test-keep-playing.mjs",
+    "test:updates": "node --import tsx --test scripts/test-updates.mjs",
     "visual": "npm run build && node scripts/visual-check.mjs",
     "smoke:packaged": "node scripts/smoke-packaged.mjs",
     "icons": "powershell -ExecutionPolicy Bypass -File scripts/make-icon.ps1",
     "build": "npm run typecheck && electron-vite build",
-    "dist": "npm run build && electron-builder --win",
+    "dist": "npm run build && node scripts/package-windows.mjs",
     "dist:dir": "npm run build && electron-builder --win --dir"
   },
   "dependencies": {

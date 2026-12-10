@@ -1,9 +1,11 @@
 appId: app.wavezz.desktop
 productName: Wavezz
 copyright: Copyright (c) 2026 Wavezz
+# GitHub Actions publishes the branded wrapper, not the internal NSIS payload.
+publish: null
 directories:
   buildResources: build
-  output: release
+  output: release/v${version}
 files:
   - out/**
   - package.json
@@ -34,6 +36,6 @@ nsis:
   createStartMenuShortcut: true
   shortcutName: Wavezz
   uninstallDisplayName: Wavezz
-  artifactName: ${productName}-Setup-${version}.${ext}
+  artifactName: ${productName}-Setup-Payload-${version}.${ext}
 portable:
   artifactName: ${productName}-Portable-${version}.${ext}

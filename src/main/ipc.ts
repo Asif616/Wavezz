@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow, ipcMain, shell } from 'electron'
 import { join } from 'node:path'
 import type { AppSettings, StreamHandle } from '../shared/types'
 import { getAlbum, getArtist, getHome, getLyrics, getRelatedTracks, searchMusic } from './services/provider/youtubeMusic'
@@ -6,8 +6,9 @@ import { resolveStream, invalidateStream } from './services/streamResolver'
 import { audioProxy } from './services/audioProxy'
 import { getEngineInfo, updateEngine } from './services/engine'
 import { getSettings, updateSettings } from './services/settings'
-import { createPlaylistLibrary } from './services/playlists'
+import { createLikedSongs, createPlaylistLibrary } from './services/playlists'
 import { getLrcLyrics } from './services/provider/lrclibLyrics'
+import { createUpdateChecker, releaseUrl } from './services/updates'
 
 function fail(err: unknown): never {
   const anyErr = err as { code?: string; message?: string; name?: string }
@@ -40,6 +41,8 @@ function videoId(value: unknown): string {
 
 export function registerIpc(getWindow: () => BrowserWindow | null): void {
   const playlists = createPlaylistLibrary(join(app.getPath('userData'), 'playlists.json'))
+  const likes = createLikedSongs(join(app.getPath('userData'), 'liked-songs.json'))
+  const checkForUpdate = createUpdateChecker(app.getVersion())
   handle('music:search', (query: string) => {
     return searchMusic(typeof query === 'string' ? query.slice(0, 200) : '')
   })
@@ -61,6 +64,9 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
   handle('playlists:add', (id: unknown, track: unknown) => playlists.add(playlistId(id), track))
   handle('playlists:remove', (id: unknown, track: unknown) => playlists.remove(playlistId(id), videoId(track)))
   handle('playlists:move', (id: unknown, track: unknown, direction: unknown) => playlists.move(playlistId(id), videoId(track), direction))
+
+  handle('likes:list', likes.list)
+  handle('likes:set', likes.set)
 
   handle('playback:resolve', async (rawId: unknown): Promise<StreamHandle> => {
     const id = videoId(rawId)
@@ -97,6 +103,9 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
     node: process.versions.node,
     platform: process.platform
   }))
+
+  handle('app:check-for-update', (force: unknown) => checkForUpdate(force === true))
+  handle('app:open-release', (version: unknown) => shell.openExternal(releaseUrl(version)))
 
   ipcMain.on('window:minimize', (event) => BrowserWindow.fromWebContents(event.sender)?.minimize())
   ipcMain.on('window:toggle-maximize', (event) => {

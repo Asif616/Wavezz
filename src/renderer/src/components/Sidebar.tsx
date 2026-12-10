@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import {
+  ChevronDown,
   FolderOpen,
   Home,
   PanelLeftClose,
@@ -14,11 +16,12 @@ import { cn } from '../lib/format'
 import { Artwork } from './Artwork'
 import { BrandLogo } from './BrandLogo'
 import { PlaylistCover } from './PlaylistCover'
+import { LikedSongsCover } from './LikedSongsCover'
 
 const NAV = [
   { view: 'home', label: 'Home', icon: Home },
   { view: 'search', label: 'Search', icon: Search },
-  { view: 'playlists', label: 'Playlists', icon: FolderOpen }
+  { view: 'library', label: 'Library', icon: FolderOpen }
 ] as const satisfies ReadonlyArray<{ view: View['name']; label: string; icon: typeof Home }>
 
 export function Sidebar() {
@@ -31,6 +34,7 @@ export function Sidebar() {
   const playRelated = usePlayerStore((s) => s.playRelated)
   const playlists = usePlaylistStore((s) => s.items)
   const setPlaylistDialog = usePlaylistStore((s) => s.setDialog)
+  const [playlistsOpen, setPlaylistsOpen] = useState(true)
 
   return (
     <aside
@@ -64,7 +68,7 @@ export function Sidebar() {
 
       <nav className="flex shrink-0 flex-col gap-1 px-2.5">
         {NAV.map((item) => {
-          const active = view.name === item.view || (item.view === 'playlists' && view.name === 'playlist')
+          const active = view.name === item.view || (item.view === 'library' && (view.name === 'playlist' || view.name === 'liked'))
           const Icon = item.icon
           return (
             <button
@@ -88,20 +92,37 @@ export function Sidebar() {
 
       {!collapsed && (
         <div className="app-scroll mt-4 min-h-0 flex-1 overflow-y-auto px-2.5 pb-3">
-          <div className="flex items-center justify-between px-3 pb-1">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/40">Your playlists</p>
-            <button className="icon-btn h-7 w-7" title="New playlist" aria-label="New playlist" onClick={() => setPlaylistDialog({ mode: 'create' })}>
+          <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/40">Liked</p>
+          <button onClick={() => go({ name: 'liked' })} aria-current={view.name === 'liked' ? 'page' : undefined}
+            className={cn('flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-[11.5px] text-white/75 hover:bg-white/5',
+              view.name === 'liked' && 'bg-primary/10 text-primary')}>
+            <LikedSongsCover className="size-8 rounded-md" />
+            <span>Liked Songs</span>
+          </button>
+          <div className="mt-3 flex items-center justify-between gap-1 px-1 pb-1">
+            <button type="button" aria-expanded={playlistsOpen} aria-controls="sidebar-playlists"
+              onClick={() => setPlaylistsOpen(!playlistsOpen)}
+              className="flex flex-1 items-center gap-1.5 rounded-md px-2 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/50 hover:text-white">
+              <ChevronDown size={13} className={cn('transition-transform motion-reduce:transition-none', !playlistsOpen && '-rotate-90')} aria-hidden="true" />
+              Playlists
+            </button>
+            <button className="icon-btn h-7 w-7" title="New playlist" aria-label="New playlist" onClick={() => {
+              setPlaylistsOpen(true)
+              setPlaylistDialog({ mode: 'create' })
+            }}>
               <Plus size={15} />
             </button>
           </div>
-          {playlists.map((playlist) => (
-            <button key={playlist.id} onClick={() => go({ name: 'playlist', id: playlist.id })}
-              className={cn('flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-[11.5px] text-white/75 hover:bg-white/5',
-                view.name === 'playlist' && view.id === playlist.id && 'bg-primary/10 text-primary')}>
-              <PlaylistCover thumbnails={playlist.thumbnails} className="h-8 w-8 rounded-md" />
-              <span className="truncate">{playlist.name}</span>
-            </button>
-          ))}
+          <div id="sidebar-playlists" hidden={!playlistsOpen}>
+            {playlists.map((playlist) => (
+              <button key={playlist.id} onClick={() => go({ name: 'playlist', id: playlist.id })}
+                className={cn('flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-[11.5px] text-white/75 hover:bg-white/5',
+                  view.name === 'playlist' && view.id === playlist.id && 'bg-primary/10 text-primary')}>
+                <PlaylistCover thumbnails={playlist.thumbnails} className="h-8 w-8 rounded-md" />
+                <span className="truncate">{playlist.name}</span>
+              </button>
+            ))}
+          </div>
           <div className="mt-5" />
           <div className="flex items-center justify-between px-3 pb-2">
             <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/28">Recently played</p>

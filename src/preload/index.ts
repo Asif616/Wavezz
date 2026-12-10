@@ -20,6 +20,11 @@ const api: WavezzApi = {
     move: (id, trackId, direction) => ipcRenderer.invoke('playlists:move', id, trackId, direction)
   },
 
+  likes: {
+    list: () => ipcRenderer.invoke('likes:list'),
+    set: (track, liked) => ipcRenderer.invoke('likes:set', track, liked)
+  },
+
   resolve: (videoId) => ipcRenderer.invoke('playback:resolve', videoId),
   prefetch: (videoId) => ipcRenderer.invoke('playback:prefetch', videoId),
   invalidate: (videoId) => ipcRenderer.invoke('playback:invalidate', videoId),
@@ -35,7 +40,9 @@ const api: WavezzApi = {
   },
 
   app: {
-    info: () => ipcRenderer.invoke('app:info')
+    info: () => ipcRenderer.invoke('app:info'),
+    checkForUpdate: (force) => ipcRenderer.invoke('app:check-for-update', force),
+    openRelease: (version) => ipcRenderer.invoke('app:open-release', version)
   },
 
   win: {

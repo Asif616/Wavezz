@@ -19,6 +19,7 @@ import { formatTime } from '../lib/format'
 import { Artwork } from './Artwork'
 import { Spinner } from './Spinner'
 import { Slider } from './Slider'
+import { AddToPlaylistButton, LikeButton } from './SaveTrackButtons'
 import { cn } from '../lib/format'
 
 export function PlayerBar() {
@@ -94,7 +95,7 @@ export function PlayerBar() {
 
         {/* Controls */}
         <div className="flex min-w-0 flex-col items-center gap-1">
-          <div className="flex items-center gap-1">
+          <div role="group" aria-label="Playback controls" className="flex items-center gap-1">
             <button
               onClick={toggleShuffle}
               className={cn(
@@ -107,6 +108,8 @@ export function PlayerBar() {
               <Shuffle size={15} />
               {shuffle && <span className="absolute -bottom-0.5 h-1 w-1 rounded-full bg-primary" />}
             </button>
+
+            {current ? <LikeButton track={current} /> : <span aria-hidden="true" className="size-8 shrink-0" />}
 
             <button
               onClick={prev}
@@ -144,6 +147,8 @@ export function PlayerBar() {
             >
               <SkipForward size={18} fill="currentColor" />
             </button>
+
+            {current ? <AddToPlaylistButton track={current} /> : <span aria-hidden="true" className="size-8 shrink-0" />}
 
             <button
               onClick={cycleRepeat}

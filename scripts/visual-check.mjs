@@ -38,6 +38,7 @@ try {
     if (new Set(mix.map((song) => song.id)).size !== 4) throw new Error('Could not load four unique sample tracks.')
     const playlist = await window.wavezz.playlists.create(name, mix[0])
     for (const track of mix.slice(1)) await window.wavezz.playlists.add(playlist.id, track)
+    for (const track of [mix[2], mix[1]]) await window.wavezz.likes.set(track, true)
   }, { name: playlistName, query, seedId })
   await page.reload()
   const nav = page.locator('aside').first()
@@ -55,22 +56,42 @@ try {
     console.log(`Captured ${name}.png`)
   }
 
+  async function checkControls(scope) {
+    const controls = scope.getByRole('group', { name: 'Playback controls' })
+    const buttons = await controls.getByRole('button').evaluateAll((elements) => elements.map((element) => {
+      const { top, height } = element.getBoundingClientRect()
+      return { name: element.getAttribute('aria-label'), center: top + height / 2 }
+    }))
+    assert.equal(buttons.length, 7)
+    assert.deepEqual(buttons.slice(0, 2).map(({ name }) => name), ['Shuffle', 'Like song'])
+    assert.equal(buttons[5].name, 'Add to playlist')
+    assert.match(buttons[6].name, /^Repeat /)
+    assert(buttons.every(({ center }) => Math.abs(center - buttons[3].center) < 1))
+  }
+
   await nav.getByRole('button', { name: 'Search', exact: true }).click()
   await page.getByRole('textbox', { name: 'Search music' }).fill(query)
   await page.keyboard.press('Enter')
   const hit = page.getByRole('region', { name: 'Top results' }).locator(`[data-track-id="${seedId}"]`)
   await hit.click({ timeout: 45000 })
   await page.waitForFunction(() => window.__wavezzAudio?.currentTime > 0.8 && !window.__wavezzAudio.paused, undefined, { timeout: 90000 })
+  const footer = page.locator('footer')
+  await checkControls(footer)
+  const heart = footer.getByRole('button', { name: 'Like song' })
+  if (await heart.getAttribute('aria-pressed') !== 'true') await heart.click()
+  await footer.getByRole('button', { name: 'Like song', pressed: true }).waitFor()
   await shot('search')
 
-  const queueButton = page.locator('footer').getByRole('button', { name: 'Queue', exact: true })
+  const queueButton = footer.getByRole('button', { name: 'Queue', exact: true })
   const drawer = page.getByRole('complementary', { name: 'Queue' })
   await queueButton.click()
   await drawer.locator('[data-queue-row]').nth(2).waitFor()
+  assert.equal(await drawer.locator('[data-queue-row]').getByRole('button', { name: /^(Add to playlist|Like song)$/ }).count(), 0)
   await shot('queue')
   await drawer.getByRole('button', { name: 'Close queue' }).click()
 
   await page.getByTestId('player-title').click()
+  await checkControls(page.getByRole('region', { name: 'Now playing details' }))
   await page.getByRole('button', { name: 'Lyrics', exact: true }).click()
   await page.getByText('Synced lyrics', { exact: true }).waitFor()
   const cue = page.getByLabel('Timed lyric lines').getByRole('button').nth(6)
@@ -92,6 +113,15 @@ try {
   await page.getByRole('heading', { name: playlistName, exact: true }).waitFor()
   assert.equal(await page.getByTestId('track-row').count(), 4)
   await shot('playlists')
+
+  await nav.getByRole('button', { name: 'Library', exact: true }).click()
+  await page.getByRole('heading', { name: 'Library', exact: true }).waitFor()
+  await shot('library')
+
+  await nav.getByRole('button', { name: 'Liked Songs', exact: true }).click()
+  await page.getByRole('heading', { name: 'Liked Songs', exact: true }).waitFor()
+  assert.equal(await page.getByTestId('track-row').count(), 3)
+  await shot('liked-songs')
   assert.deepEqual(errors, [])
 } finally {
   await app?.close().catch(() => {})

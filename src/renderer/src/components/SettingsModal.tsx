@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { History, Info, Keyboard, Trash2, X } from 'lucide-react'
-import type { AppInfo } from '@shared/types'
+import { ArrowUpRight, History, Info, Keyboard, Trash2, X } from 'lucide-react'
+import type { AppInfo, UpdateInfo } from '@shared/types'
 import { useUiStore } from '../store/uiStore'
 import { usePlayerStore } from '../store/playerStore'
+import { viewRelease } from './UpdateNotice'
 
 const SHORTCUTS: Array<[string, string]> = [
   ['Space', 'Play / pause'],
@@ -24,6 +25,24 @@ export function SettingsModal() {
   const clearRecent = usePlayerStore((s) => s.clearRecent)
 
   const [info, setInfo] = useState<AppInfo | null>(null)
+  const [checking, setChecking] = useState(false)
+  const [update, setUpdate] = useState<UpdateInfo | null>(null)
+  const [updateStatus, setUpdateStatus] = useState('')
+
+  async function checkForUpdate(): Promise<void> {
+    setChecking(true)
+    setUpdate(null)
+    setUpdateStatus('Checking for updates…')
+    try {
+      const result = await window.wavezz.app.checkForUpdate(true)
+      setUpdate(result)
+      setUpdateStatus(result ? `Wavezz ${result.version} is available.` : 'Wavezz is up to date.')
+    } catch {
+      setUpdateStatus('Could not check GitHub. Try again when you’re online.')
+    } finally {
+      setChecking(false)
+    }
+  }
 
   useEffect(() => {
     if (!open) return
@@ -106,6 +125,12 @@ export function SettingsModal() {
               <span className="text-right text-white/55">{info?.chrome ?? '—'}</span>
               <span className="text-white/28">Node</span>
               <span className="text-right text-white/55">{info?.node ?? '—'}</span>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <button type="button" className="btn-ghost px-3 py-2 text-[11px]" disabled={checking} onClick={() => void checkForUpdate()}>Check for updates</button>
+              <p role="status" className="text-[11px] text-white/65">{updateStatus}</p>
+              {update && <button type="button" className="flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
+                onClick={() => viewRelease(update.version)}>View release <ArrowUpRight size={13} aria-hidden="true" /></button>}
             </div>
           </section>
         </div>

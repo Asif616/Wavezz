@@ -1,12 +1,13 @@
+import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright-core'
 
-const app = await electron.launch({ args: ['.'], cwd: process.cwd() })
-const page = await app.firstWindow()
+const profile = await mkdtemp(join(tmpdir(), 'wavezz-ui-'))
+let app
+let page
 const errors = []
-page.on('pageerror', (e) => errors.push(e.message))
-page.on('console', (m) => {
-  if (m.type() === 'error') errors.push(m.text())
-})
 
 const log = (name, detail = '') => console.log(`PASS  ${name}${detail ? ` — ${detail}` : ''}`)
 
@@ -22,6 +23,16 @@ const waitForAudio = async (min = 0.8, timeout = 90000) => {
 }
 
 try {
+  const executablePath = process.env.WAVEZZ_APP_EXE
+  app = await electron.launch({
+    executablePath, args: [...(executablePath ? [] : ['.']), `--user-data-dir=${profile}`], cwd: process.cwd()
+  })
+  assert.equal(resolve(await app.evaluate(({ app }) => app.getPath('userData'))), resolve(profile))
+  page = await app.firstWindow()
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text())
+  })
   await page.waitForSelector('text=WAVEZZ', { timeout: 45000 })
   await page.waitForTimeout(2500)
   if (await page.getByRole('button', { name: 'Expand sidebar' }).count()) {
@@ -130,7 +141,7 @@ try {
   log('Mute toggle', `volume ${volumeBefore}`)
 
   // Sidebar collapse persists in the UI
-  const aside = page.locator('aside')
+  const aside = page.locator('aside').filter({ has: page.getByRole('button', { name: 'Home', exact: true }) })
   const wide = await aside.evaluate((el) => el.getBoundingClientRect().width)
   await page.getByRole('button', { name: 'Collapse sidebar' }).click()
   await page.waitForTimeout(500)
@@ -156,11 +167,10 @@ try {
   console.log('\nUI E2E PASSED')
 } catch (err) {
   console.error('\nUI E2E FAILED:', err.message)
-  try {
-    await page.screenshot({ path: 'docs/e2e-failure.png' })
-    console.error('Screenshot: docs/e2e-failure.png')
-  } catch {}
+  const screenshot = process.env.WAVEZZ_FAILURE_SCREENSHOT
+  if (screenshot) await page?.screenshot({ path: screenshot }).catch(() => {})
   process.exitCode = 1
 } finally {
-  await app.close().catch(() => {})
+  await app?.close().catch(() => {})
+  await rm(profile, { recursive: true, force: true, maxRetries: 4 })
 }

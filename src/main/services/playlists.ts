@@ -149,3 +149,36 @@ export function createPlaylistLibrary(path: string) {
     }
   }
 }
+
+export function createLikedSongs(path: string) {
+  let data: Track[] | undefined
+
+  function list(): Track[] {
+    if (data) return data
+    try {
+      const raw: unknown = JSON.parse(readFileSync(path, 'utf8'))
+      if (!Array.isArray(raw)) throw new Error('Invalid Liked Songs file.')
+      return (data = raw.map(trackOf))
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return (data = [])
+      throw new Error('Could not read Liked Songs. The saved file was not changed.')
+    }
+  }
+
+  function set(value: unknown, liked: unknown): Track[] {
+    if (typeof liked !== 'boolean') throw new Error('Invalid like state.')
+    const track = trackOf(value)
+    const current = list()
+    if (current.some((item) => item.id === track.id) === liked) return current
+    const next = liked ? [track, ...current] : current.filter((item) => item.id !== track.id)
+    try {
+      mkdirSync(dirname(path), { recursive: true })
+      writeAtomic(path, JSON.stringify(next, null, 2))
+      return (data = next)
+    } catch {
+      throw new Error('Could not save Liked Songs. Check that the app data folder is writable.')
+    }
+  }
+
+  return { list, set }
+}

@@ -24,6 +24,8 @@ Wavezz is an open-source music player for Windows. Find a track, build a playlis
 | ![Home with recently played tracks and music suggestions](docs/home.png) | ![Search with songs and music videos together in Top results](docs/search.png) |
 | **Queue** | **Playlists** |
 | ![Right-side queue open over the current view](docs/queue.png) | ![A local playlist with cover art and playback controls](docs/playlists.png) |
+| **Library** | **Liked Songs** |
+| ![Library with Liked Songs and local playlists](docs/library.png) | ![Liked Songs with its fixed heart cover and saved tracks](docs/liked-songs.png) |
 
 ## Features
 
@@ -31,14 +33,23 @@ Wavezz is an open-source music player for Windows. Find a track, build a playlis
 - **Stay in control.** Open the queue from the player without leaving the current view. Drag tracks to reorder, play a song next, or clear what’s upcoming without interrupting the current song.
 - **Keep playing.** Let Wavezz add related tracks when the queue runs low.
 - **Make playlists.** Create, rename, reorder, and shuffle playlists stored on your device.
+- **Save what’s playing.** Use the heart to save a song to Liked Songs, or use the folder-plus icon in the player or queue to add it to a playlist. Find both in Library.
 - **Follow the lyrics.** Watch the active line change as the song plays, or select a line to jump to it. Plain lyrics are shown when available without timing.
 - **See what’s playing.** Cover art spins like a record during playback and stops when you pause.
 
 ## Download
 
-Download `Wavezz-Setup-1.0.0.exe` from the [latest release](../../releases/latest). Run it to install Wavezz and add desktop and Start menu shortcuts. Wavezz supports **Windows 10 and 11, 64-bit**.
+Download the `Wavezz-Setup` installer from the [latest release](../../releases/latest). Run it to install Wavezz and add desktop and Start menu shortcuts, or use `Wavezz-Portable` to run without installing. Wavezz supports **Windows 10 and 11, 64-bit**.
 
 The installer is unsigned, so Windows SmartScreen may show a warning.
+
+Preview the [Windows installer](docs/installer.png), [completion screen](docs/install-complete.png), and [uninstaller](docs/uninstaller.png).
+
+Wavezz checks for new releases in the background. You can also check in **Settings → About**.
+
+## Build and release
+
+On Windows, run `npm ci` and `npm run dist` to build the custom installer and portable executable into a versioned folder such as `release/v1.0.1/`. Local builds never publish. To publish, bump the version on `main` (for example, `npm version patch`), push `main`, then push the matching version tag. Only the tag starts the release workflow.
 
 ## License
 
