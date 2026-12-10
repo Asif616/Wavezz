@@ -43,10 +43,6 @@ Download `Wavezz-Setup` for **Windows 10 and 11, 64-bit** from the [latest relea
 
 The installer is unsigned, so Windows SmartScreen may show a warning.
 
-Preview the [Windows installer](docs/installer.png), [completion screen](docs/install-complete.png), and [uninstaller](docs/uninstaller.png).
-
-Wavezz checks for new releases in the background. You can also check in **Settings → About**.
-
 ## Build and release
 
 On Windows, run `npm ci` and `npm run dist` to build the custom installer into a versioned folder such as `release/v1.0.1/`. A portable executable is also produced for local testing, but it isn’t published. Local builds never publish. To publish the installer, bump the version on `main` (for example, `npm version patch`), add release notes in `docs/release-notes/v<version>.md`, push `main`, then push the matching version tag. Pushing `main` by itself doesn’t publish anything.
