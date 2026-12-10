@@ -39,7 +39,7 @@ Wavezz is an open-source music player for Windows. Find a track, build a playlis
 
 ## Download
 
-Download the `Wavezz-Setup` installer from the [latest release](../../releases/latest). Run it to install Wavezz and add desktop and Start menu shortcuts, or use `Wavezz-Portable` to run without installing. Wavezz supports **Windows 10 and 11, 64-bit**.
+Download the `Wavezz-Setup` installer from the [latest release](../../releases/latest). Run it to install Wavezz and add desktop and Start menu shortcuts. Wavezz supports **Windows 10 and 11, 64-bit**.
 
 The installer is unsigned, so Windows SmartScreen may show a warning.
 
@@ -49,7 +49,7 @@ Wavezz checks for new releases in the background. You can also check in **Settin
 
 ## Build and release
 
-On Windows, run `npm ci` and `npm run dist` to build the custom installer and portable executable into a versioned folder such as `release/v1.0.1/`. Local builds never publish. To publish, bump the version on `main` (for example, `npm version patch`), push `main`, then push the matching version tag. Only the tag starts the release workflow.
+On Windows, run `npm ci` and `npm run dist` to build the custom installer and portable executable into a versioned folder such as `release/v1.0.1/`. Local builds never publish. To publish the installer, bump the version on `main` (for example, `npm version patch`), push `main`, then push the matching version tag. Pushing `main` by itself doesn’t publish anything.
 
 ## License
 
