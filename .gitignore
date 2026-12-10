@@ -17,6 +17,7 @@ node_modules/
 *.[mM][dD]
 *.markdown
 !/README.md
+!/docs/release-notes/*.md
 
 # Credentials and signing material
 .env
