@@ -4,6 +4,7 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
+using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
@@ -24,11 +25,13 @@ internal static class Setup
         var location = RegisteredLocation(hive);
         if (location == null || !SamePath(location, args[1])) return 1;
 #else
-        if (args.Length > 0 && String.Equals(args[0], "/S", StringComparison.OrdinalIgnoreCase))
+        if (args.Length > 0 && HasArg(args, "/S"))
         {
             try
             {
-                Install(null, args.Length == 2 && args[1] == "/machine");
+                bool restart = HasArg(args, "/restart");
+                string installed = Install(null, HasArg(args, "/machine"), restart);
+                if (restart) LaunchInstalled(installed);
                 return 0;
             }
             catch (Exception error)
@@ -84,6 +87,45 @@ internal static class Setup
         }
     }
 
+    private static bool HasArg(string[] args, string name)
+    {
+        for (int i = 0; i < args.Length; i++)
+        {
+            if (String.Equals(args[i], name, StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
+    }
+
+    private static void LaunchInstalled(string path)
+    {
+        if (path == null) return;
+        try
+        {
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch
+        {
+            // The install succeeded; the user can still launch Wavezz manually.
+        }
+    }
+
+    private static void WaitForWavezzExit(int timeoutSeconds)
+    {
+        DateTime deadline = DateTime.UtcNow.AddSeconds(timeoutSeconds);
+        while (DateTime.UtcNow < deadline)
+        {
+            Process[] running = Process.GetProcessesByName("Wavezz");
+            bool any = false;
+            foreach (Process process in running)
+            {
+                any = true;
+                process.Dispose();
+            }
+            if (!any) return;
+            Thread.Sleep(250);
+        }
+    }
+
     private static bool IsAdministrator()
     {
         using (var identity = WindowsIdentity.GetCurrent())
@@ -98,15 +140,16 @@ internal static class Setup
             throw new InvalidOperationException("Close the player, then try again.");
     }
 
-    internal static string Install(string destination, bool machine = false)
+    internal static string Install(string destination, bool machine = false, bool waitForExit = false)
     {
+        if (waitForExit) WaitForWavezzExit(30);
         RequireWavezzClosed();
         var userLocation = RegisteredLocation(RegistryHive.CurrentUser);
         var machineLocation = RegisteredLocation(RegistryHive.LocalMachine);
         machine = machine || (userLocation == null && machineLocation != null);
         if (machine && !IsAdministrator())
         {
-            using (var elevated = Process.Start(new ProcessStartInfo(Application.ExecutablePath, "/S /machine")
+            using (var elevated = Process.Start(new ProcessStartInfo(Application.ExecutablePath, "/S /machine" + (waitForExit ? " /restart" : ""))
             {
                 UseShellExecute = true,
                 Verb = "runas"

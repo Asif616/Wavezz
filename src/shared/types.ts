@@ -118,8 +118,50 @@ export interface AppInfo {
   platform: string
 }
 
+export interface UpdateAsset {
+  name: string
+  url: string
+  size?: number
+}
+
 export interface UpdateInfo {
   version: string
+  notes?: string[]
+  publishedAt?: string
+  asset?: UpdateAsset
+}
+
+export interface DownloadedUpdate {
+  version: string
+  bytes: number
+  downloadedAt: number
+}
+
+export interface UpdateProgress {
+  phase: 'downloading' | 'ready' | 'error' | 'cancelled'
+  version: string
+  received?: number
+  total?: number
+  message?: string
+}
+
+export interface CachedSong {
+  track: Track
+  bytes: number
+  cachedAt: number
+  lastPlayedAt: number
+  contentType?: string
+}
+
+export interface PlaybackSession {
+  version: 1
+  queue: Track[]
+  order: number[]
+  cursor: number
+  currentId: string | null
+  progress: number
+  duration: number
+  savedAt: number
 }
 
 export interface AppSettings {
@@ -132,6 +174,8 @@ export interface AppSettings {
   miniWidgetEnabled: boolean
   recentSearches: string[]
   dismissedUpdateVersion?: string
+  cacheEnabled: boolean
+  cacheMaxMb: number
 }
 
 export interface MiniPlayerSnapshot {
@@ -203,6 +247,20 @@ export interface WavezzApi {
     set(track: Track, liked: boolean): Promise<Track[]>
   }
 
+  session: {
+    get(): Promise<PlaybackSession | null>
+    set(session: PlaybackSession): Promise<void>
+    clear(): Promise<void>
+  }
+
+  cache: {
+    list(): Promise<CachedSong[]>
+    ensure(track: Track): Promise<void>
+    remove(videoId: string): Promise<CachedSong[]>
+    clear(): Promise<void>
+    onChanged(callback: () => void): () => void
+  }
+
   resolve(videoId: string): Promise<StreamHandle>
   prefetch(videoId: string): Promise<void>
   invalidate(videoId: string): Promise<void>
@@ -221,6 +279,11 @@ export interface WavezzApi {
     info(): Promise<AppInfo>
     checkForUpdate(force?: boolean): Promise<UpdateInfo | null>
     openRelease(version: string): Promise<void>
+    downloadedUpdate(): Promise<DownloadedUpdate | null>
+    downloadUpdate(version: string): Promise<DownloadedUpdate>
+    cancelUpdateDownload(): Promise<void>
+    installUpdate(version: string): Promise<void>
+    onUpdateProgress(callback: (progress: UpdateProgress) => void): () => void
   }
 
   win: {

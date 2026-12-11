@@ -1,6 +1,7 @@
-import { Play } from 'lucide-react'
+import { HardDriveDownload, Play } from 'lucide-react'
 import type { Track } from '@shared/types'
 import { usePlayerStore } from '../store/playerStore'
+import { useIsCached } from '../store/cacheStore'
 import { cn, formatTime, formatTrackDuration } from '../lib/format'
 import { Artwork } from './Artwork'
 import { Equalizer } from './Equalizer'
@@ -32,6 +33,7 @@ export function TrackRow({
   const current = usePlayerStore((s) => s.current)
   const isPlaying = usePlayerStore((s) => s.isPlaying)
   const playTrack = usePlayerStore((s) => s.playTrack)
+  const cached = useIsCached(track.id)
 
   const active = current?.id === track.id
   const activate = onPlay ?? (() => playTrack(track, list, index))
@@ -87,7 +89,14 @@ export function TrackRow({
         ) : null}
       </div>
 
-      <span className="pr-1 text-[12px] tabular-nums text-white/40">{formatTrackDuration(track.duration)}</span>
+      <span className="flex items-center gap-1.5 pr-1 text-[12px] tabular-nums text-white/40">
+        {cached && (
+          <span title="Cached on this device" aria-label="Cached on this device" role="img" className="text-emerald-300/90">
+            <HardDriveDownload size={13} aria-hidden="true" />
+          </span>
+        )}
+        {formatTrackDuration(track.duration)}
+      </span>
 
       <div className="flex items-center justify-end">
         <TrackMenu track={track} onRemove={onRemove} removeLabel={removeLabel} />

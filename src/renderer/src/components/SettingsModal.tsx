@@ -3,6 +3,7 @@ import {
   ArrowUpRight,
   ChevronDown,
   Disc3,
+  HardDrive,
   History,
   Info,
   Keyboard,
@@ -13,8 +14,9 @@ import {
 import type { AppInfo, UpdateInfo } from '@shared/types'
 import { useUiStore } from '../store/uiStore'
 import { usePlayerStore } from '../store/playerStore'
-import { cn } from '../lib/format'
-import { viewRelease } from './UpdateNotice'
+import { useCacheStore } from '../store/cacheStore'
+import { cn, formatBytes } from '../lib/format'
+import { viewRelease } from './UpdateDialog'
 import { Toggle } from './Toggle'
 
 const SHORTCUTS: Array<[string, string]> = [
@@ -29,13 +31,21 @@ const SHORTCUTS: Array<[string, string]> = [
   ['Q', 'Open queue']
 ]
 
-type SettingsSectionId = 'widget' | 'history' | 'shortcuts' | 'about'
+type SettingsSectionId = 'widget' | 'history' | 'storage' | 'shortcuts' | 'about'
 
 const SECTIONS: Array<{ id: SettingsSectionId; label: string; icon: LucideIcon }> = [
   { id: 'widget', label: 'Mini Player Widget', icon: Disc3 },
   { id: 'history', label: 'Listening History', icon: History },
+  { id: 'storage', label: 'Storage', icon: HardDrive },
   { id: 'shortcuts', label: 'Keyboard Shortcuts', icon: Keyboard },
   { id: 'about', label: 'About', icon: Info }
+]
+
+const CACHE_LIMITS = [
+  { mb: 256, label: '256 MB' },
+  { mb: 512, label: '512 MB' },
+  { mb: 1024, label: '1 GB' },
+  { mb: 2048, label: '2 GB' }
 ]
 
 function SectionTitle({ icon: Icon, children }: { icon: LucideIcon; children: string }) {
@@ -62,6 +72,12 @@ export function SettingsModal() {
   const [updateStatus, setUpdateStatus] = useState('')
   const [miniEnabled, setMiniEnabled] = useState(false)
   const [miniSaving, setMiniSaving] = useState(false)
+  const [cacheEnabled, setCacheEnabled] = useState(true)
+  const [cacheMaxMb, setCacheMaxMb] = useState(1024)
+  const [cacheSaving, setCacheSaving] = useState(false)
+  const cachedEntries = useCacheStore((s) => s.entries)
+  const cachedBytes = cachedEntries.reduce((sum, entry) => sum + entry.bytes, 0)
+  const clearCache = useCacheStore((s) => s.clear)
 
   async function checkForUpdate(): Promise<void> {
     setChecking(true)
@@ -94,6 +110,34 @@ export function SettingsModal() {
     }
   }
 
+  async function toggleCache(value: boolean): Promise<void> {
+    const previous = cacheEnabled
+    setCacheEnabled(value)
+    setCacheSaving(true)
+    try {
+      await window.wavezz.settings.set({ cacheEnabled: value })
+    } catch {
+      setCacheEnabled(previous)
+      toast('Could not save the caching setting.', 'error')
+    } finally {
+      setCacheSaving(false)
+    }
+  }
+
+  async function setCacheLimit(mb: number): Promise<void> {
+    const previous = cacheMaxMb
+    setCacheMaxMb(mb)
+    setCacheSaving(true)
+    try {
+      await window.wavezz.settings.set({ cacheMaxMb: mb })
+    } catch {
+      setCacheMaxMb(previous)
+      toast('Could not save the cache size limit.', 'error')
+    } finally {
+      setCacheSaving(false)
+    }
+  }
+
   useEffect(() => {
     if (!open) return
     setSection('widget')
@@ -101,11 +145,14 @@ export function SettingsModal() {
     window.wavezz.app.info()
       .then((appInfo) => { if (!cancelled) setInfo(appInfo) })
       .catch(() => {})
+    void useCacheStore.getState().load(true)
     window.wavezz.settings.get()
       .then((settings) => {
         if (cancelled) return
         setMiniEnabled(settings.miniWidgetEnabled ?? false)
         setMiniWidgetEnabled(settings.miniWidgetEnabled ?? false)
+        setCacheEnabled(settings.cacheEnabled ?? true)
+        setCacheMaxMb(settings.cacheMaxMb ?? 1024)
       })
       .catch(() => {})
     return () => {
@@ -213,6 +260,56 @@ export function SettingsModal() {
                       toast('Could not clear recently played.', 'error')
                     }
                   }}><Trash2 size={13} aria-hidden="true" /> Clear recently played</button>
+                </div>
+              </section>
+            )}
+
+            {section === 'storage' && (
+              <section aria-label="Storage and cache">
+                <SectionTitle icon={HardDrive}>Storage and cache</SectionTitle>
+                <div className="panel flex flex-wrap items-center justify-between gap-3 p-4">
+                  <div className="min-w-0 max-w-[420px]">
+                    <p className="text-[12.5px] font-medium text-white/80">Cache songs on this device</p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-white/50">
+                      Songs you play are saved locally so they start instantly and keep playing offline.
+                      Currently using {formatBytes(cachedBytes)} across {cachedEntries.length} {cachedEntries.length === 1 ? 'song' : 'songs'}.
+                    </p>
+                  </div>
+                  <Toggle
+                    checked={cacheEnabled}
+                    disabled={cacheSaving}
+                    onChange={(value) => void toggleCache(value)}
+                    label="Cache songs on this device"
+                  />
+                </div>
+                <div className="panel mt-3 flex flex-wrap items-center justify-between gap-3 p-4">
+                  <div className="min-w-0">
+                    <p className="text-[12.5px] font-medium text-white/80">Cache size limit</p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-white/50">Oldest songs are removed first when the limit is reached.</p>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5" role="group" aria-label="Cache size limit">
+                    {CACHE_LIMITS.map(({ mb, label }) => (
+                      <button
+                        key={mb}
+                        type="button"
+                        aria-pressed={cacheMaxMb === mb}
+                        disabled={!cacheEnabled || cacheSaving}
+                        onClick={() => void setCacheLimit(mb)}
+                        className={cn(
+                          'rounded-lg px-2.5 py-1.5 text-[11px] font-medium transition-colors disabled:opacity-40',
+                          cacheMaxMb === mb ? 'bg-primary/15 text-primary' : 'bg-white/[0.045] text-white/55 hover:text-white'
+                        )}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="panel mt-3 flex flex-wrap items-center justify-between gap-3 p-4">
+                  <p className="text-[11px] text-white/55">Frees space by deleting every cached song. Played songs will be downloaded again when played.</p>
+                  <button className="btn-ghost px-3 py-2 text-[11px]" disabled={!cachedEntries.length} onClick={() => void clearCache()}>
+                    <Trash2 size={13} aria-hidden="true" /> Clear cache
+                  </button>
                 </div>
               </section>
             )}

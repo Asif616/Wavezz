@@ -25,7 +25,9 @@ const DEFAULTS: AppSettings = {
   keepPlaying: false,
   sidebarCollapsed: false,
   miniWidgetEnabled: false,
-  recentSearches: []
+  recentSearches: [],
+  cacheEnabled: true,
+  cacheMaxMb: 1024
 }
 
 let filePath = ''
@@ -42,6 +44,10 @@ function sanitize(input: Partial<AppSettings>): Partial<AppSettings> {
   if (typeof input.keepPlaying === 'boolean') out.keepPlaying = input.keepPlaying
   if (typeof input.sidebarCollapsed === 'boolean') out.sidebarCollapsed = input.sidebarCollapsed
   if (typeof input.miniWidgetEnabled === 'boolean') out.miniWidgetEnabled = input.miniWidgetEnabled
+  if (typeof input.cacheEnabled === 'boolean') out.cacheEnabled = input.cacheEnabled
+  if (typeof input.cacheMaxMb === 'number' && Number.isFinite(input.cacheMaxMb)) {
+    out.cacheMaxMb = Math.round(Math.min(8192, Math.max(64, input.cacheMaxMb)))
+  }
   if (isReleaseVersion(input.dismissedUpdateVersion)) out.dismissedUpdateVersion = input.dismissedUpdateVersion
   if (Array.isArray(input.recentSearches)) {
     out.recentSearches = input.recentSearches
@@ -89,7 +95,9 @@ export function getSettings(): AppSettings {
     sidebarCollapsed: data.sidebarCollapsed,
     miniWidgetEnabled: data.miniWidgetEnabled ?? false,
     recentSearches: [...data.recentSearches],
-    dismissedUpdateVersion: data.dismissedUpdateVersion
+    dismissedUpdateVersion: data.dismissedUpdateVersion,
+    cacheEnabled: data.cacheEnabled ?? true,
+    cacheMaxMb: data.cacheMaxMb ?? 1024
   }
 }
 

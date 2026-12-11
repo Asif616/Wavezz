@@ -15,6 +15,20 @@ export function formatTrackDuration(seconds?: number | null): string {
   return formatTime(seconds)
 }
 
+export function formatBytes(bytes?: number | null): string {
+  if (bytes === null || bytes === undefined || !Number.isFinite(bytes) || bytes < 0) return '0 B'
+  if (bytes < 1024) return `${Math.round(bytes)} B`
+  const units = ['KB', 'MB', 'GB']
+  let value = bytes
+  let unit = 'KB'
+  for (const next of units) {
+    value /= 1024
+    unit = next
+    if (value < 1024) break
+  }
+  return `${value >= 100 ? Math.round(value) : value.toFixed(1).replace(/\.0$/, '')} ${unit}`
+}
+
 export function cn(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(' ')
 }

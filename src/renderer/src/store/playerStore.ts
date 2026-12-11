@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { AppSettings, RepeatMode, Track } from '@shared/types'
+import type { AppSettings, PlaybackSession, RepeatMode, Track } from '@shared/types'
 import { audio, safeSeek } from '../lib/audio'
 
 const RECENT_KEY = 'wavezz:recent'
@@ -68,6 +68,8 @@ export interface PlayerState {
   repeat: RepeatMode
   shuffle: boolean
   keepPlaying: boolean
+  cacheEnabled: boolean
+  restorePosition: number | null
   relatedLoadingToken: number | null
   waitingForRelatedToken: number | null
   error: string | null
@@ -78,6 +80,8 @@ export interface PlayerState {
   consecutiveFailures: number
 
   init(settings: AppSettings): void
+  restore(session: PlaybackSession | null): void
+  flushSession(): void
   playTrack(track: Track, list?: Track[], startIndex?: number): void
   playRelated(track: Track): void
   playContext(tracks: Track[], startIndex: number, shuffle?: boolean): void
@@ -213,6 +217,51 @@ function cancelContinuation(state: PlayerState): Partial<PlayerState> {
   return { waitingForRelatedToken: null }
 }
 
+const SESSION_SAVE_INTERVAL = 5000
+let sessionTimer: ReturnType<typeof setTimeout> | null = null
+let lastSessionSavedAt = 0
+let lastSessionSignature = ''
+
+function serializeSession(state: PlayerState): PlaybackSession | null {
+  if (!state.current || state.queue.length === 0) return null
+  return {
+    version: 1,
+    queue: state.queue,
+    order: state.order,
+    cursor: state.cursor,
+    currentId: state.current.id,
+    progress: Math.max(0, state.progress),
+    duration: Math.max(0, state.duration || state.current.duration || 0),
+    savedAt: Date.now()
+  }
+}
+
+function saveSessionNow(state: PlayerState): void {
+  lastSessionSavedAt = Date.now()
+  const session = serializeSession(state)
+  // Optional chaining keeps non-Electron harnesses (unit tests) working.
+  if (session) void window.wavezz.session?.set(session).catch(() => {})
+  else void window.wavezz.session?.clear().catch(() => {})
+}
+
+function scheduleSessionSave(state: PlayerState, force = false): void {
+  const now = Date.now()
+  const elapsed = now - lastSessionSavedAt
+  if (force || elapsed >= SESSION_SAVE_INTERVAL) {
+    if (sessionTimer) {
+      clearTimeout(sessionTimer)
+      sessionTimer = null
+    }
+    saveSessionNow(state)
+    return
+  }
+  if (sessionTimer) return
+  sessionTimer = setTimeout(() => {
+    sessionTimer = null
+    saveSessionNow(usePlayerStore.getState())
+  }, SESSION_SAVE_INTERVAL - elapsed)
+}
+
 export const usePlayerStore = create<PlayerState>((set, get) => ({
   queue: [],
   order: [],
@@ -227,6 +276,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   repeat: 'off',
   shuffle: false,
   keepPlaying: false,
+  cacheEnabled: true,
+  restorePosition: null,
   relatedLoadingToken: null,
   waitingForRelatedToken: null,
   error: null,
@@ -244,8 +295,52 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       muted: settings.muted,
       repeat: settings.repeat,
       shuffle: settings.shuffle,
-      keepPlaying: settings.keepPlaying
+      keepPlaying: settings.keepPlaying,
+      cacheEnabled: settings.cacheEnabled ?? true
     })
+  },
+
+  restore: (session) => {
+    if (!session || session.queue.length === 0) return
+    let cursor = session.cursor
+    const queueIndex = session.order[cursor]
+    let current = queueIndex !== undefined ? session.queue[queueIndex] : undefined
+    if (session.currentId) {
+      const byId = session.queue.findIndex((t) => t.id === session.currentId)
+      if (byId >= 0) {
+        current = session.queue[byId]
+        cursor = Math.max(0, session.order.indexOf(byId))
+      }
+    }
+    if (!current) return
+
+    const duration = session.duration > 0 ? session.duration : current.duration || 0
+    let position = Math.min(Math.max(0, session.progress), duration > 0 ? duration : Math.max(0, session.progress))
+    if (duration > 0 && position > duration - 5) position = 0
+
+    set((state) => ({
+      queue: [...session.queue],
+      order: [...session.order],
+      cursor,
+      current,
+      isPlaying: false,
+      isLoading: true,
+      progress: position,
+      duration,
+      error: null,
+      autoplayBlocked: false,
+      restorePosition: position > 2 ? position : null,
+      requestToken: state.requestToken + 1,
+      recent: withRecent(state, current)
+    }))
+  },
+
+  flushSession: () => {
+    if (sessionTimer) {
+      clearTimeout(sessionTimer)
+      sessionTimer = null
+    }
+    saveSessionNow(get())
   },
 
   playTrack: (track, list, startIndex) => {
@@ -633,3 +728,28 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     return state.queue[state.order[nextCursor]] ?? null
   }
 }))
+
+// Persist resume state whenever the queue, current track, or position bucket
+// changes. Saves are throttled to at most once every 5 seconds, plus an
+// immediate save on flush (pause-adjacent changes still ride the throttle,
+// and AudioEngine flushes on pagehide/visibilitychange).
+usePlayerStore.subscribe((state) => {
+  if (!state.current) {
+    if (lastSessionSignature !== '') {
+      lastSessionSignature = ''
+      scheduleSessionSave(state)
+    }
+    return
+  }
+  const signature = [
+    state.current.id,
+    state.cursor,
+    state.queue.map((t) => t.id).join(','),
+    state.order.join(','),
+    Math.floor(state.progress),
+    state.isPlaying ? '1' : '0'
+  ].join('|')
+  if (signature === lastSessionSignature) return
+  lastSessionSignature = signature
+  scheduleSessionSave(state, !state.isPlaying)
+})

@@ -44,7 +44,7 @@ jobs:
       - name: Test installation and silent removal on the clean runner
         run: |
           $version = node -p "require('./package.json').version"
-          $setup = Start-Process "release/v$version/Wavezz-Setup-$version.exe" -ArgumentList '/S' -PassThru
+          $setup = Start-Process "release/v$version/Wavezz-Setup.exe" -ArgumentList '/S' -PassThru
           if (-not $setup.WaitForExit(240000)) { throw 'Wavezz installer timed out.' }
           if ($setup.ExitCode -ne 0) { throw "Wavezz installer exited with code $($setup.ExitCode)." }
           $key = 'HKCU:\Software\a2f7f650-f247-5749-8cf4-82faf74a50bf'
@@ -56,7 +56,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: windows-installer
-          path: release/${{ env.RELEASE_TAG }}/Wavezz-Setup-*.exe
+          path: release/${{ env.RELEASE_TAG }}/Wavezz-Setup.exe
           if-no-files-found: error
           compression-level: 0
   release:
@@ -83,7 +83,7 @@ jobs:
           version="${RELEASE_TAG#v}"
           notes="docs/release-notes/${RELEASE_TAG}.md"
           if [ -f "$notes" ]; then
-            gh release create "$RELEASE_TAG" "release/$RELEASE_TAG/Wavezz-Setup-$version.exe" --verify-tag --notes-file "$notes"
+            gh release create "$RELEASE_TAG" "release/$RELEASE_TAG/Wavezz-Setup.exe" --verify-tag --notes-file "$notes"
           else
-            gh release create "$RELEASE_TAG" "release/$RELEASE_TAG/Wavezz-Setup-$version.exe" --verify-tag --generate-notes
+            gh release create "$RELEASE_TAG" "release/$RELEASE_TAG/Wavezz-Setup.exe" --verify-tag --generate-notes
           fi

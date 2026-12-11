@@ -10,7 +10,7 @@ function nameOf(value: unknown): string {
   return value.trim()
 }
 
-function trackOf(value: unknown): Track {
+export function trackOf(value: unknown): Track {
   const t = value as Partial<Track> | null
   if (!t || typeof t.id !== 'string' || !/^[A-Za-z0-9_-]{6,20}$/.test(t.id) ||
     typeof t.title !== 'string' || !t.title.trim() || t.title.length > 500 ||
@@ -30,7 +30,7 @@ function trackOf(value: unknown): Track {
   return track
 }
 
-function writeAtomic(path: string, contents: string): void {
+export function writeAtomic(path: string, contents: string): void {
   const temp = `${path}.${randomUUID()}.tmp`
   try {
     const fd = openSync(temp, 'wx')

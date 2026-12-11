@@ -25,6 +25,24 @@ const api: WavezzApi = {
     set: (track, liked) => ipcRenderer.invoke('likes:set', track, liked)
   },
 
+  session: {
+    get: () => ipcRenderer.invoke('session:get'),
+    set: (session) => ipcRenderer.invoke('session:set', session),
+    clear: () => ipcRenderer.invoke('session:clear')
+  },
+
+  cache: {
+    list: () => ipcRenderer.invoke('cache:list'),
+    ensure: (track) => ipcRenderer.invoke('cache:ensure', track),
+    remove: (videoId) => ipcRenderer.invoke('cache:remove', videoId),
+    clear: () => ipcRenderer.invoke('cache:clear'),
+    onChanged: (callback) => {
+      const listener = (): void => callback()
+      ipcRenderer.on('cache:changed', listener)
+      return () => ipcRenderer.removeListener('cache:changed', listener)
+    }
+  },
+
   resolve: (videoId) => ipcRenderer.invoke('playback:resolve', videoId),
   prefetch: (videoId) => ipcRenderer.invoke('playback:prefetch', videoId),
   invalidate: (videoId) => ipcRenderer.invoke('playback:invalidate', videoId),
@@ -42,7 +60,16 @@ const api: WavezzApi = {
   app: {
     info: () => ipcRenderer.invoke('app:info'),
     checkForUpdate: (force) => ipcRenderer.invoke('app:check-for-update', force),
-    openRelease: (version) => ipcRenderer.invoke('app:open-release', version)
+    openRelease: (version) => ipcRenderer.invoke('app:open-release', version),
+    downloadedUpdate: () => ipcRenderer.invoke('app:downloaded-update'),
+    downloadUpdate: (version) => ipcRenderer.invoke('app:download-update', version),
+    cancelUpdateDownload: () => ipcRenderer.invoke('app:cancel-update-download'),
+    installUpdate: (version) => ipcRenderer.invoke('app:install-update', version),
+    onUpdateProgress: (callback) => {
+      const listener = (_event: Electron.IpcRendererEvent, progress: import('../shared/types').UpdateProgress): void => callback(progress)
+      ipcRenderer.on('app:update-progress', listener)
+      return () => ipcRenderer.removeListener('app:update-progress', listener)
+    }
   },
 
   win: {

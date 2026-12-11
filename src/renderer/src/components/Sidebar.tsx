@@ -68,7 +68,7 @@ export function Sidebar() {
 
       <nav className="flex shrink-0 flex-col gap-1 px-2.5">
         {NAV.map((item) => {
-          const active = view.name === item.view || (item.view === 'library' && (view.name === 'playlist' || view.name === 'liked'))
+          const active = view.name === item.view || (item.view === 'library' && (view.name === 'playlist' || view.name === 'liked' || view.name === 'cached'))
           const Icon = item.icon
           return (
             <button
@@ -92,7 +92,7 @@ export function Sidebar() {
 
       {!collapsed && (
         <div className="app-scroll mt-4 min-h-0 flex-1 overflow-y-auto px-2.5 pb-3">
-          <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/40">Liked</p>
+          <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/40">Library</p>
           <button onClick={() => go({ name: 'liked' })} aria-current={view.name === 'liked' ? 'page' : undefined}
             className={cn('flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-[11.5px] text-white/75 hover:bg-white/5',
               view.name === 'liked' && 'bg-primary/10 text-primary')}>

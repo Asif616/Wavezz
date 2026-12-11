@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright-core'
@@ -210,9 +210,26 @@ try {
   await page.getByTitle('Shuffle off').waitFor()
   await page.getByRole('button', { name: 'Delete', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete playlist', exact: true }).click()
-  await page.getByRole('heading', { name: 'Library', exact: true }).waitFor()
+  await page.getByRole('heading', { name: 'Library', exact: true }).first().waitFor()
   assert.deepEqual(await page.evaluate(async () => (await window.wavezz.playlists.list()).map((item) => item.name)), ['From Now Playing'])
   await app.close()
+
+  // Seed one deterministic cached file for the final launch checks.
+  const cacheDir = join(profile, 'audio-cache')
+  await mkdir(cacheDir, { recursive: true })
+  await writeFile(join(cacheDir, `${ids[1]}.m4a`), Buffer.alloc(2048))
+  await writeFile(join(cacheDir, 'cache-index.json'), JSON.stringify({
+    version: 1,
+    entries: [{
+      track: { id: ids[1], title: 'Seeded Cached Song', artists: ['Cache Artist'], duration: 200 },
+      bytes: 2048,
+      cachedAt: 1,
+      lastPlayedAt: 2,
+      contentType: 'audio/mp4',
+      fileName: `${ids[1]}.m4a`
+    }]
+  }))
+
   page = await launch()
   const sidebar = page.locator('aside').first()
   const dropdown = sidebar.getByRole('button', { name: 'Playlists', exact: true })
@@ -232,6 +249,18 @@ try {
   await page.getByText('Select the heart next to a playing song to save it here.').waitFor()
   assert.equal(await cover.locator('img').count(), 0)
   assert.deepEqual(await page.evaluate(() => window.wavezz.likes.list()), [])
+
+  // Cached Songs is reached from the Library page, not the sidebar quick access.
+  assert.equal(await page.getByText('Library', { exact: true }).count() >= 1, true)
+  assert.equal(await sidebar.getByRole('button', { name: 'Cached Songs' }).count(), 0)
+  await sidebar.getByRole('button', { name: 'Library', exact: true }).click()
+  await page.getByRole('button', { name: /Cached Songs/ }).click()
+  await page.getByRole('heading', { name: 'Cached Songs', exact: true }).waitFor()
+  assert.equal(await page.getByTestId('track-row').first().getAttribute('data-track-id'), ids[1])
+  assert.equal(await page.getByTitle('Cached on this device').count(), 1)
+  await page.getByRole('button', { name: 'Remove Seeded Cached Song from cache' }).click()
+  await page.getByText('Songs you play will be saved here so they start instantly next time.').waitFor()
+  assert.deepEqual(await page.evaluate(() => window.wavezz.cache.list()), [])
   assert.deepEqual(errors, [])
   console.log('PASS  Playlist cleanup, Library dropdown, liked track persistence, fixed heart cover, and unlike')
 } finally {

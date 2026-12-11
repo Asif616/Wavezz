@@ -6,6 +6,7 @@ export type View =
   | { name: 'search'; query?: string; focusKey?: number }
   | { name: 'library' }
   | { name: 'liked' }
+  | { name: 'cached' }
   | { name: 'playlist'; id: string }
   | { name: 'album'; id: string }
   | { name: 'artist'; id: string }

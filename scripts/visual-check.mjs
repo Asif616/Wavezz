@@ -24,10 +24,11 @@ try {
   await page.locator('aside').getByRole('button', { name: 'Home', exact: true }).waitFor()
 
   await page.evaluate(async ({ name, query, seedId }) => {
-    const [first, second, third] = await Promise.all([
+    const [first, second, third, fourth] = await Promise.all([
       window.wavezz.search(query),
       window.wavezz.search('Kathala Kannala Anjathe'),
-      window.wavezz.search('Get Lucky Daft Punk')
+      window.wavezz.search('Get Lucky Daft Punk'),
+      window.wavezz.search('Aasa Kooda Sai Abhyankkar')
     ])
     const mix = [
       first.songs.find((song) => song.id === seedId),
@@ -39,6 +40,10 @@ try {
     const playlist = await window.wavezz.playlists.create(name, mix[0])
     for (const track of mix.slice(1)) await window.wavezz.playlists.add(playlist.id, track)
     for (const track of [mix[2], mix[1]]) await window.wavezz.likes.set(track, true)
+    // Seed history so Jump back in shows its full five-card row in the shot.
+    const fifth = fourth.songs.find((song) => !mix.some((track) => track.id === song.id)) ?? fourth.songs[0]
+    const recentSeed = fifth && !mix.some((track) => track.id === fifth.id) ? [...mix, fifth] : mix
+    localStorage.setItem('wavezz:recent', JSON.stringify(recentSeed))
   }, { name: playlistName, query, seedId })
   await page.reload()
   const nav = page.locator('aside').first()
@@ -143,7 +148,7 @@ try {
   await shot('playlists')
 
   await nav.getByRole('button', { name: 'Library', exact: true }).click()
-  await page.getByRole('heading', { name: 'Library', exact: true }).waitFor()
+  await page.getByRole('heading', { name: 'Library', exact: true }).first().waitFor()
   await shot('library')
 
   await nav.getByRole('button', { name: 'Liked Songs', exact: true }).click()

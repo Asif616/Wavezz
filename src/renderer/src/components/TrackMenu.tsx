@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Disc3, FolderPlus, ListEnd, ListPlus, MoreHorizontal, Play, Trash2 } from 'lucide-react'
+import { Disc3, FolderPlus, HardDriveDownload, ListEnd, ListPlus, MoreHorizontal, Play, Trash2 } from 'lucide-react'
 import type { Track } from '@shared/types'
 import { usePlayerStore } from '../store/playerStore'
 import { useUiStore } from '../store/uiStore'
 import { usePlaylistStore } from '../store/playlistStore'
+import { useCacheStore } from '../store/cacheStore'
 
 interface TrackMenuProps {
   track: Track
@@ -14,6 +15,8 @@ interface TrackMenuProps {
 }
 
 export function TrackMenu({ track, onRemove, removeLabel = 'Remove from queue', className }: TrackMenuProps) {
+  const cached = useCacheStore((s) => s.entries.some((entry) => entry.track.id === track.id))
+  const cacheEnabled = usePlayerStore((s) => s.cacheEnabled)
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null)
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLButtonElement>(null)
@@ -41,7 +44,7 @@ export function TrackMenu({ track, onRemove, removeLabel = 'Remove from queue', 
     event.stopPropagation()
     const rect = event.currentTarget.getBoundingClientRect()
     const width = 196
-    const height = onRemove ? 300 : 248
+    const height = (onRemove ? 300 : 248) + 44
     setPosition({
       left: Math.min(Math.max(8, rect.right - width), window.innerWidth - width - 8),
       top: Math.max(8, Math.min(rect.bottom + 6, window.innerHeight - height - 8))
@@ -101,6 +104,23 @@ export function TrackMenu({ track, onRemove, removeLabel = 'Remove from queue', 
                 useUiStore.getState().toast(player.current ? 'Added to queue' : 'Playing now')
               }}
             />
+            {cached ? (
+              <MenuItem icon={<Trash2 size={14} />} label="Remove from cache" onClick={() => {
+                setOpen(false)
+                void useCacheStore.getState().remove(track.id)
+              }} />
+            ) : (
+              <MenuItem icon={<HardDriveDownload size={14} />} label="Cache song" onClick={() => {
+                setOpen(false)
+                if (!cacheEnabled) {
+                  useUiStore.getState().toast('Caching is off — turn it on in Settings', 'info')
+                  return
+                }
+                void useCacheStore.getState().ensure(track).then(() => {
+                  useUiStore.getState().toast('Song cached for offline playback', 'success')
+                })
+              }} />
+            )}
             <MenuItem icon={<FolderPlus size={14} />} label="Add to playlist" onClick={() => {
               setOpen(false)
               usePlaylistStore.getState().setDialog({ mode: 'pick', track })

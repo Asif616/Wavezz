@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowUpRight, Clock3, Search, Sparkles } from 'lucide-react'
+import { ArrowUpRight, Clock3, Search } from 'lucide-react'
 import type { HomeSection } from '@shared/types'
 import { usePlayerStore } from '../store/playerStore'
 import { useUiStore } from '../store/uiStore'
@@ -95,34 +95,16 @@ export function HomeView() {
               Find more <ArrowUpRight size={12} />
             </button>
           </div>
-          <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3 2xl:grid-cols-4">
-            {recent.slice(0, 4).map((track) => (
-              <button
+          <div className="grid grid-cols-5 items-start gap-3">
+            {recent.slice(0, 5).map((track, index) => (
+              <TrackCard
                 key={track.id}
-                onClick={() => playRelated(track)}
-                className="group flex min-w-0 items-center gap-3 rounded-xl border border-white/[0.05] bg-white/[0.022] p-2 pr-3.5 text-left transition-colors hover:border-white/10 hover:bg-white/[0.05]"
-              >
-                <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg">
-                  {track.thumbnail ? (
-                    <img
-                      src={track.thumbnail}
-                      alt=""
-                      referrerPolicy="no-referrer"
-                      className="h-full w-full object-cover"
-                      draggable={false}
-                    />
-                  ) : (
-                    <div className="h-full w-full bg-white/[0.05]" />
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[12.5px] font-medium text-white/82">{track.title}</p>
-                  <p className="mt-0.5 truncate text-[10.5px] text-white/35">{track.artists.join(', ')}</p>
-                </div>
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/0 text-primary opacity-0 transition-all group-hover:bg-primary/15 group-hover:opacity-100">
-                  <Sparkles size={13} />
-                </span>
-              </button>
+                track={track}
+                list={recent.slice(0, 5)}
+                index={index}
+                width="w-full min-w-0"
+                onPlay={() => playRelated(track)}
+              />
             ))}
           </div>
         </section>

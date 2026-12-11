@@ -10,9 +10,10 @@ interface TrackCardProps {
   list: Track[]
   index: number
   width?: string
+  onPlay?: () => void
 }
 
-export function TrackCard({ track, list, index, width = 'w-[148px]' }: TrackCardProps) {
+export function TrackCard({ track, list, index, width = 'w-[148px]', onPlay }: TrackCardProps) {
   const current = usePlayerStore((s) => s.current)
   const isPlaying = usePlayerStore((s) => s.isPlaying)
   const playTrack = usePlayerStore((s) => s.playTrack)
@@ -20,7 +21,7 @@ export function TrackCard({ track, list, index, width = 'w-[148px]' }: TrackCard
 
   return (
     <button
-      onClick={() => playTrack(track, list, index)}
+      onClick={onPlay ?? (() => playTrack(track, list, index))}
       className={cn('group shrink-0 text-left', width)}
       title={`${track.title} — ${track.artists.join(', ')}`}
     >
@@ -36,7 +37,7 @@ export function TrackCard({ track, list, index, width = 'w-[148px]' }: TrackCard
           </span>
         )}
       </div>
-      <p className={cn('mt-2.5 line-clamp-2 text-[12.5px] font-medium leading-snug', active ? 'text-primary' : 'text-white/88')}>
+      <p className={cn('mt-2.5 line-clamp-2 min-h-[2.75em] text-[12.5px] font-medium leading-snug', active ? 'text-primary' : 'text-white/88')}>
         {track.title}
       </p>
       <p className="mt-1 truncate text-[11px] text-white/38">{track.artists.join(', ')}</p>

@@ -8,7 +8,7 @@ if (process.platform !== 'win32') throw new Error('Build the Wavezz Windows inst
 const require = createRequire(import.meta.url)
 const { version } = require('../package.json')
 const output = resolve(process.env.WAVEZZ_RELEASE_DIR ?? join('release', `v${version}`))
-const setup = join(output, `Wavezz-Setup-${version}.exe`)
+const setup = join(output, 'Wavezz-Setup.exe')
 const payload = join(output, `Wavezz-Setup-Payload-${version}.exe`)
 const dotnet = join(process.env.WINDIR ?? 'C:\\Windows', 'Microsoft.NET', 'Framework64', 'v4.0.30319')
 const targets = process.argv.includes('--installer-only') ? ['nsis'] : []

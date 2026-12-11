@@ -1,6 +1,6 @@
 {
   "name": "wavezz",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Wavezz music player",
   "main": "./out/main/index.js",
   "author": "Wavezz",
@@ -22,8 +22,10 @@
     "e2e:search": "npm run build && node scripts/e2e-search.mjs",
     "e2e:mini-widget": "npm run build && node scripts/e2e-mini-widget.mjs",
     "e2e:updates": "npm run build && node scripts/e2e-updates.mjs",
+    "e2e:resume": "npm run build && node scripts/e2e-resume.mjs",
     "test:keep-playing": "node --import tsx scripts/test-keep-playing.mjs",
     "test:updates": "node --import tsx --test scripts/test-updates.mjs",
+    "test:cache": "node --import tsx --test scripts/test-cache.mjs",
     "visual": "npm run build && node scripts/visual-check.mjs",
     "smoke:packaged": "node scripts/smoke-packaged.mjs",
     "icons": "powershell -ExecutionPolicy Bypass -File scripts/make-icon.ps1",

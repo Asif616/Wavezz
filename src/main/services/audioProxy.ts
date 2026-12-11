@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { randomUUID } from 'node:crypto'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+import type { AudioCacheService } from './audioCache'
 import { PlaybackError, resolveStream } from './streamResolver'
 
 const UA =
@@ -18,6 +19,7 @@ const PASS_HEADERS = [
 ]
 
 export class AudioProxy {
+  cache: AudioCacheService | null = null
   private server: Server | null = null
   private port = 0
   private readonly tokens = new Map<string, string>()
@@ -65,6 +67,65 @@ export class AudioProxy {
     return `http://127.0.0.1:${this.port}/audio/${token}`
   }
 
+  private async serveCached(req: IncomingMessage, res: ServerResponse, cached: NonNullable<ReturnType<AudioCacheService['getComplete']>>): Promise<void> {
+    const total = cached.bytes
+    let start = 0
+    let end = total - 1
+    let partial = false
+
+    const range = typeof req.headers.range === 'string' ? req.headers.range.trim() : ''
+    const match = range.match(/^bytes=(\d*)-(\d*)$/)
+    if (match) {
+      const [, startText, endText] = match
+      if (startText === '' && endText === '') {
+        // invalid range: serve the whole file
+      } else if (startText === '') {
+        const suffix = Number(endText)
+        if (!Number.isFinite(suffix) || suffix <= 0) {
+          res.writeHead(416, { 'content-range': `bytes */${total}`, 'access-control-allow-origin': '*' })
+          res.end()
+          return
+        }
+        start = Math.max(0, total - suffix)
+        partial = true
+      } else {
+        start = Number(startText)
+        end = endText === '' ? total - 1 : Math.min(Number(endText), total - 1)
+        if (!Number.isFinite(start) || start < 0 || start >= total || end < start) {
+          res.writeHead(416, { 'content-range': `bytes */${total}`, 'access-control-allow-origin': '*' })
+          res.end()
+          return
+        }
+        partial = true
+      }
+    }
+
+    const headers: Record<string, string | number> = {
+      'content-type': cached.contentType,
+      'accept-ranges': 'bytes',
+      'content-length': end - start + 1,
+      'cache-control': 'public, max-age=31536000, immutable'
+    }
+    if (partial) headers['content-range'] = `bytes ${start}-${end}/${total}`
+
+    res.writeHead(partial ? 206 : 200, headers)
+    if (req.method === 'HEAD') {
+      res.end()
+      return
+    }
+    this.cache?.touch(cached.entry.track.id)
+    try {
+      const stream = this.cache
+        ? this.cache.createReadStream(cached.path, start, end)
+        : Readable.from([])
+      await pipeline(stream, res)
+    } catch (err: any) {
+      if (err?.name !== 'AbortError' && err?.code !== 'ERR_STREAM_PREMATURE_CLOSE') {
+        console.error('[audio-proxy] cached stream failed:', err?.message ?? err)
+      }
+    }
+  }
+
   private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     res.setHeader('Access-Control-Allow-Origin', '*')
     res.setHeader('Access-Control-Allow-Headers', 'Range, Content-Type')
@@ -94,6 +155,12 @@ export class AudioProxy {
     if (!videoId) {
       res.writeHead(404)
       res.end()
+      return
+    }
+
+    const cached = this.cache?.getComplete(videoId)
+    if (cached) {
+      await this.serveCached(req, res, cached)
       return
     }
 

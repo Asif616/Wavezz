@@ -25,10 +25,12 @@ export function AudioEngine(): null {
   const repeat = usePlayerStore((s) => s.repeat)
   const shuffle = usePlayerStore((s) => s.shuffle)
   const keepPlaying = usePlayerStore((s) => s.keepPlaying)
+  const cacheEnabled = usePlayerStore((s) => s.cacheEnabled)
   const upcomingCount = usePlayerStore((s) => s.order.length - s.cursor - 1)
 
   const recovery = useRef<{ token: number; tried: boolean }>({ token: -1, tried: false })
   const prefetched = useRef<string | null>(null)
+  const ensuredCache = useRef<string | null>(null)
   const loadedId = useRef<string | null>(null)
 
   /* Load a newly requested track. */
@@ -46,13 +48,16 @@ export function AudioEngine(): null {
     let cancelled = false
     const token = requestToken
     const store = usePlayerStore.getState()
+    const restorePosition = store.restorePosition
+    let restoreListener: (() => void) | null = null
     store.setLoading(true)
     // Stop the previous track immediately so it cannot keep playing (or write
     // stale progress) while the new stream is being resolved.
     audio.pause()
     loadedId.current = null
-    usePlayerStore.setState({ progress: 0, error: null, autoplayBlocked: false, duration: current.duration || 0 })
+    usePlayerStore.setState({ progress: restorePosition ?? 0, error: null, autoplayBlocked: false, duration: current.duration || 0 })
     prefetched.current = null
+    ensuredCache.current = null
 
     recovery.current = { token, tried: false }
 
@@ -63,6 +68,26 @@ export function AudioEngine(): null {
         loadedId.current = current.id
         audio.src = handle.url
         audio.load()
+        if (restorePosition && restorePosition > 0) {
+          let applied = false
+          const applyRestore = (): void => {
+            if (applied || cancelled || usePlayerStore.getState().requestToken !== token) return
+            applied = true
+            const target = Number.isFinite(audio.duration) && audio.duration > 0
+              ? Math.min(restorePosition, Math.max(0, audio.duration - 0.05))
+              : restorePosition
+            try {
+              audio.currentTime = target
+            } catch {
+              // ignore seek failures; playback still loads from the start
+            }
+            usePlayerStore.setState({ restorePosition: null, progress: target })
+            if (restoreListener) audio.removeEventListener('loadedmetadata', restoreListener)
+          }
+          restoreListener = applyRestore
+          audio.addEventListener('loadedmetadata', applyRestore)
+          if (audio.readyState >= 1) applyRestore()
+        }
         if (usePlayerStore.getState().isPlaying) {
           try {
             await audio.play()
@@ -82,6 +107,7 @@ export function AudioEngine(): null {
     void load()
     return () => {
       cancelled = true
+      if (restoreListener) audio.removeEventListener('loadedmetadata', restoreListener)
     }
   }, [requestToken, current?.id])
 
@@ -125,7 +151,15 @@ export function AudioEngine(): null {
       if (Number.isFinite(audio.duration) && audio.duration > 0) usePlayerStore.getState().setDuration(audio.duration)
     }
     const onWaiting = (): void => usePlayerStore.getState().setLoading(true)
-    const onPlaying = (): void => usePlayerStore.getState().notePlaying()
+    const onPlaying = (): void => {
+      const store = usePlayerStore.getState()
+      store.notePlaying()
+      const track = store.current
+      if (track && ensuredCache.current !== track.id) {
+        ensuredCache.current = track.id
+        void window.wavezz.cache.ensure(track).catch(() => {})
+      }
+    }
     const onCanPlay = (): void => usePlayerStore.getState().setLoading(false)
     const onEnded = (): void => usePlayerStore.getState().handleEnded()
     const onStalled = (): void => usePlayerStore.getState().setLoading(true)
@@ -202,15 +236,17 @@ export function AudioEngine(): null {
     }
   }, [keepPlaying, current?.id, isPlaying, repeat, upcomingCount, requestToken])
 
-  /* Pre-resolve the next track shortly before this one ends. */
+  /* Pre-resolve the next track shortly before this one ends; when caching is
+     on, download it fully so the transition needs no network at all. */
   useEffect(() => {
     if (!current || !duration || duration - progress > 22) return
     const next = usePlayerStore.getState().peekNext()
     if (!next || next.id === current.id) return
     if (prefetched.current === next.id) return
     prefetched.current = next.id
-    window.wavezz.prefetch(next.id).catch(() => {})
-  }, [progress, duration, current?.id, upcomingCount])
+    if (cacheEnabled) void window.wavezz.cache.ensure(next).catch(() => {})
+    else window.wavezz.prefetch(next.id).catch(() => {})
+  }, [progress, duration, current?.id, upcomingCount, cacheEnabled])
 
   /* Surface a stalled stream instead of leaving the spinner running forever. */
   useEffect(() => {
@@ -307,6 +343,20 @@ export function AudioEngine(): null {
       // ignore
     }
   }, [progress, duration])
+
+  /* Flush resume state when the window closes or is hidden. */
+  useEffect(() => {
+    const flush = (): void => usePlayerStore.getState().flushSession()
+    const onVisibility = (): void => {
+      if (document.visibilityState === 'hidden') flush()
+    }
+    window.addEventListener('pagehide', flush)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.removeEventListener('pagehide', flush)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [])
 
   return null
 }

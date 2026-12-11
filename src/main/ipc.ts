@@ -19,8 +19,11 @@ import { resolveStream, invalidateStream } from './services/streamResolver'
 import { audioProxy } from './services/audioProxy'
 import { getEngineInfo, updateEngine } from './services/engine'
 import { getSettings, updateSettings } from './services/settings'
-import { createLikedSongs, createPlaylistLibrary } from './services/playlists'
+import { createAudioCache } from './services/audioCache'
+import { createPlaybackSessionStore } from './services/playbackSession'
+import { createLikedSongs, createPlaylistLibrary, trackOf } from './services/playlists'
 import { getLrcLyrics } from './services/provider/lrclibLyrics'
+import { createUpdateDownloader } from './services/updateDownload'
 import { createUpdateChecker, releaseUrl } from './services/updates'
 
 function fail(err: unknown): never {
@@ -55,7 +58,25 @@ function videoId(value: unknown): string {
 export function registerIpc(getWindow: () => BrowserWindow | null): void {
   const playlists = createPlaylistLibrary(join(app.getPath('userData'), 'playlists.json'))
   const likes = createLikedSongs(join(app.getPath('userData'), 'liked-songs.json'))
+  const sessionStore = createPlaybackSessionStore(join(app.getPath('userData'), 'playback-session.json'))
+  const audioCache = createAudioCache(
+    join(app.getPath('userData'), 'audio-cache'),
+    join(app.getPath('userData'), 'audio-cache', 'cache-index.json'),
+    {
+      resolve: (id) => resolveStream(id),
+      getLimits: () => {
+        const settings = getSettings()
+        return { enabled: settings.cacheEnabled, maxBytes: settings.cacheMaxMb * 1024 * 1024 }
+      }
+    }
+  )
+  audioProxy.cache = audioCache
+  audioCache.setChangedListener(() => {
+    const win = getWindow()
+    if (win && !win.isDestroyed()) win.webContents.send('cache:changed')
+  })
   const checkForUpdate = createUpdateChecker(app.getVersion())
+  const updateDownloader = createUpdateDownloader(join(app.getPath('userData'), 'updates'), app.getVersion(), checkForUpdate)
   handle('music:search', (query: string) => {
     return searchMusic(typeof query === 'string' ? query.slice(0, 200) : '')
   })
@@ -80,6 +101,23 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
 
   handle('likes:list', likes.list)
   handle('likes:set', likes.set)
+
+  handle('session:get', () => sessionStore.get())
+  handle('session:set', (session: unknown) => {
+    sessionStore.set(session)
+  })
+  handle('session:clear', () => {
+    sessionStore.clear()
+  })
+
+  handle('cache:list', () => audioCache.list())
+  handle('cache:ensure', async (track: unknown) => {
+    await audioCache.ensureTrack(trackOf(track))
+  })
+  handle('cache:remove', (rawId: unknown) => audioCache.remove(videoId(rawId)))
+  handle('cache:clear', () => {
+    audioCache.clear()
+  })
 
   handle('playback:resolve', async (rawId: unknown): Promise<StreamHandle> => {
     const id = videoId(rawId)
@@ -107,6 +145,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
   handle('settings:set', (patch: Partial<AppSettings>) => {
     const next = updateSettings(patch ?? {})
     if (patch && 'miniWidgetEnabled' in patch) handleMiniSettingsChanged()
+    if (patch && ('cacheMaxMb' in patch || patch.cacheEnabled === true)) audioCache.enforceLimit()
     return next
   })
 
@@ -190,6 +229,22 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
 
   handle('app:check-for-update', (force: unknown) => checkForUpdate(force === true))
   handle('app:open-release', (version: unknown) => shell.openExternal(releaseUrl(version)))
+  handle('app:downloaded-update', () => updateDownloader.downloaded())
+  handle('app:download-update', (version: unknown) => {
+    if (typeof version !== 'string') throw new Error('Invalid update version.')
+    return updateDownloader.download(version, (progress) => {
+      const win = getWindow()
+      if (win && !win.isDestroyed()) win.webContents.send('app:update-progress', progress)
+    })
+  })
+  handle('app:cancel-update-download', () => {
+    updateDownloader.cancel()
+  })
+  handle('app:install-update', (version: unknown) => {
+    if (typeof version !== 'string') throw new Error('Invalid update version.')
+    updateDownloader.install(version)
+    setTimeout(() => app.quit(), 150)
+  })
 
   ipcMain.on('window:minimize', (event) => BrowserWindow.fromWebContents(event.sender)?.minimize())
   ipcMain.on('window:toggle-maximize', (event) => {
