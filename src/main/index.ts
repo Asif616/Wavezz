@@ -138,6 +138,12 @@ function createWindow(): void {
 
   trackWindowBounds(mainWindow)
 
+  // Let the native focus change settle before checking widget visibility.
+  mainWindow.on('blur', () => setImmediate(showMiniWidget))
+  mainWindow.on('focus', () => {
+    resetMiniDismissed()
+    hideMiniWidget()
+  })
   mainWindow.on('minimize', () => {
     resetMiniDismissed()
     showMiniWidget()

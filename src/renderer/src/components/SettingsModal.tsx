@@ -214,8 +214,8 @@ export function SettingsModal() {
                   <div className="min-w-0 max-w-[420px]">
                     <p className="text-[12.5px] font-medium text-white/80">Floating mini widget</p>
                     <p className="mt-1 text-[11px] leading-relaxed text-white/50">
-                      When on, minimizing Wavezz during playback shows a small floating player instead of only the
-                      taskbar icon. Click the disc to expand the full controls; use Open Full App to bring Wavezz back.
+                      Show a floating player when you switch away from Wavezz or minimize it with a track loaded.
+                      Click the disc to expand the controls, or use Open Full App to return to Wavezz.
                     </p>
                   </div>
                   <Toggle
@@ -241,8 +241,8 @@ export function SettingsModal() {
                 </div>
                 <p role="status" className="mt-3 text-[11px] text-white/35">
                   {miniEnabled
-                    ? 'On — minimize Wavezz while a track is loaded to see the widget.'
-                    : 'Off — minimizing Wavezz behaves as normal.'}
+                    ? 'On — switch away or minimize Wavezz to see the widget.'
+                    : 'Off — the widget stays hidden.'}
                 </p>
               </section>
             )}

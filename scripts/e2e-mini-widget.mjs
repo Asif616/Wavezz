@@ -3,7 +3,7 @@
 // (ELECTRON_RENDERER_URL), then drives the main window + widget window.
 // Requires out/main/index.js from a prior `npm run dev` or `npm run build`.
 import { existsSync, readFileSync } from 'node:fs'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createServer } from 'vite'
@@ -43,14 +43,16 @@ const vite = await createServer({
 })
 await vite.listen()
 
+const profile = await mkdtemp(join(tmpdir(), 'wavezz-mini-profile-'))
 let app = null
-let originalMiniEnabled = false
 try {
   app = await electron.launch({
-    args: ['.'],
+    args: ['.', `--user-data-dir=${profile}`],
     cwd: root,
     env: { ...process.env, ELECTRON_RENDERER_URL: 'http://127.0.0.1:5174' }
   })
+  const userData = await app.evaluate(({ app }) => app.getPath('userData'))
+  assert(resolve(userData) === resolve(profile), 'Wavezz did not use the temporary test profile')
 
   const attach = (page, label) => {
     page.on('console', (msg) => {
@@ -68,6 +70,8 @@ try {
         title: w.getTitle(),
         visible: w.isVisible(),
         minimized: w.isMinimized(),
+        focused: w.isFocused(),
+        alwaysOnTop: w.isAlwaysOnTop(),
         url: w.webContents.getURL()
       }))
     )
@@ -102,14 +106,6 @@ try {
 
   await page.waitForSelector('text=WAVEZZ', { timeout: 30000 })
   log('PASS  App launched (dev renderer)')
-
-  originalMiniEnabled = await page.evaluate(async () => (await window.wavezz.settings.get()).miniWidgetEnabled === true)
-  log('INFO  Original miniWidgetEnabled =', String(originalMiniEnabled))
-  if (originalMiniEnabled) {
-    await page.evaluate(async () => {
-      await window.wavezz.settings.set({ miniWidgetEnabled: false })
-    })
-  }
 
   // --- Settings sub-nav -----------------------------------------------------
   await page.getByRole('button', { name: 'Settings' }).click()
@@ -161,6 +157,40 @@ try {
     { timeout: 60000, polling: 250 }
   )
   log('PASS  Playback started in main window')
+
+  // --- Switch windows without minimizing -----------------------------------
+  const mainId = await app.evaluate(({ BrowserWindow }, url) => {
+    const main = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL() === url)
+    if (!main) throw new Error('Could not find the Wavezz window')
+    main.focus()
+    return main.id
+  }, page.url())
+  assert(await waitWidgetHidden(), 'Widget should be hidden while Wavezz is focused')
+  const playbackBeforeSwitch = await page.evaluate(() => window.__wavezzAudio.currentTime)
+  const otherId = await app.evaluate(({ BrowserWindow }, id) => {
+    if (!BrowserWindow.fromId(id)?.isFocused()) throw new Error('Wavezz must be focused before switching windows')
+    const other = new BrowserWindow({ title: 'Widget focus test', width: 480, height: 320, show: false })
+    other.show()
+    return other.id
+  }, mainId)
+  assert(await waitWidgetVisible(), 'Widget did not appear after switching to another window')
+  const afterSwitch = await windowsState()
+  const backgroundMain = afterSwitch.find((s) => s.url === page.url())
+  const otherWindow = afterSwitch.find((s) => s.title === 'Widget focus test')
+  const shownMini = afterSwitch.find((s) => s.url.includes('widget.html'))
+  assert(backgroundMain?.visible && !backgroundMain.minimized && !backgroundMain.focused, 'Wavezz should stay open in the background')
+  assert(otherWindow?.focused && shownMini?.alwaysOnTop && !shownMini.focused, 'Widget should float above the new window without taking focus')
+  await page.waitForFunction(
+    (before) => !window.__wavezzAudio.paused && window.__wavezzAudio.currentTime > before + 0.25,
+    playbackBeforeSwitch,
+    { timeout: 10000 }
+  )
+  log('PASS  Switching windows shows the widget without minimizing Wavezz or interrupting playback')
+
+  await app.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id)?.focus(), mainId)
+  assert(await waitWidgetHidden(), 'Widget did not hide after returning to Wavezz')
+  await app.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id)?.destroy(), otherId)
+  log('PASS  Returning focus to Wavezz hides the widget')
 
   // --- Minimize -> floating widget ------------------------------------------
   await app.evaluate(({ BrowserWindow }) => {
@@ -299,28 +329,20 @@ try {
 
   // Seek via the widget slider (range input).
   const seek = mini.getByRole('slider', { name: 'Seek' })
-  await seek.evaluate((el) => {
-    el.focus()
-    // React tracks input values via the prototype setter; bypass it so the
-    // change is seen as a real user edit.
-    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set
-    if (setter) setter.call(el, '30')
-    else el.value = '30'
-    el.dispatchEvent(new Event('input', { bubbles: true }))
-    el.dispatchEvent(new Event('change', { bubbles: true }))
-  })
-  await page.waitForFunction(() => window.__wavezzAudio?.currentTime > 20, null, { timeout: 10000 })
+  const seekBox = await seek.boundingBox()
+  assert(seekBox, 'Seek slider has no bounding box')
+  await seek.click({ position: { x: seekBox.width / 2, y: seekBox.height / 2 } })
+  await page.waitForFunction(() => {
+    const audio = window.__wavezzAudio
+    return audio?.currentTime > audio?.duration * 0.4 && audio.currentTime < audio.duration * 0.6
+  }, null, { timeout: 10000 })
   log('PASS  Seek from widget moves playback position')
 
   // Volume + mute from the widget reach the real <audio> element.
   const volumeSlider = mini.getByRole('slider', { name: 'Volume' })
-  await volumeSlider.evaluate((el) => {
-    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set
-    if (setter) setter.call(el, '0.4')
-    else el.value = '0.4'
-    el.dispatchEvent(new Event('input', { bubbles: true }))
-    el.dispatchEvent(new Event('change', { bubbles: true }))
-  })
+  const volumeBox = await volumeSlider.boundingBox()
+  assert(volumeBox, 'Volume slider has no bounding box')
+  await volumeSlider.click({ position: { x: volumeBox.width * 0.4, y: volumeBox.height / 2 } })
   await page.waitForFunction(() => {
     const v = window.__wavezzAudio?.volume
     return typeof v === 'number' && v > 0.3 && v < 0.5
@@ -493,16 +515,7 @@ try {
   console.error('\nMINI WIDGET E2E FAILED:', err.message)
   process.exitCode = 1
 } finally {
-  if (app) {
-    try {
-      const page = app.windows()[0]
-      if (page) {
-        await page.evaluate(async (orig) => {
-          await window.wavezz.settings.set({ miniWidgetEnabled: orig })
-        }, originalMiniEnabled).catch(() => {})
-      }
-    } catch {}
-    await app.close().catch(() => {})
-  }
+  await app?.close().catch(() => {})
   await vite.close().catch(() => {})
+  await rm(profile, { recursive: true, force: true, maxRetries: 4 })
 }

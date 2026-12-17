@@ -308,7 +308,7 @@ export interface WavezzApi {
     setExpanded(expanded: boolean): void
     /** Widget side: restore/show/focus the full app and hide the widget. */
     openFullApp(): void
-    /** Widget side: hide the widget until the main window is minimized again. */
+    /** Widget side: hide until the next switch away from Wavezz or minimize. */
     hideWidget(): void
     /** Widget side (collapsed disc manual drag): pointer position in screen coords. */
     dragStart(screenX: number, screenY: number): void

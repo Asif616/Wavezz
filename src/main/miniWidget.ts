@@ -244,10 +244,10 @@ export function showMiniWidget(): void {
   if (dismissed) return
   const main = options?.getMainWindow() ?? null
   if (!main || main.isDestroyed()) return
-  if (!main.isMinimized()) return
+  if (!main.isMinimized() && (!main.isVisible() || main.isFocused())) return
 
   const win = createMiniWindow()
-  if (!win) return
+  if (!win || win.isVisible()) return
   resizeToken++
   expanded = false
   const { width, height } = sizeFor(false)
@@ -258,8 +258,8 @@ export function showMiniWidget(): void {
   const b = win.getBounds()
   const { x, y } = clampToWorkArea(home?.x ?? b.x, home?.y ?? b.y, width, height)
   win.setBounds({ x, y, width, height })
-  win.show()
-  win.moveTop()
+  // Keep the app the user just switched to in the foreground.
+  win.showInactive()
   broadcast()
 }
 
@@ -305,7 +305,7 @@ export function cacheMiniSnapshot(next: MiniPlayerSnapshot): void {
   const wasEmpty = !snapshot?.current
   snapshot = next
   broadcast()
-  // A track started (or became available) while the main window is minimized.
+  // A track started (or became available) while Wavezz was in the background.
   if (wasEmpty && next.current) {
     dismissed = false
     showMiniWidget()
